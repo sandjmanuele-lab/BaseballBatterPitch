@@ -175,19 +175,19 @@ if search_clicked:
                     with col2:
                         st.subheader("🎯 Pitcher's Typical Arsenal")
                         if pitcher_mix is not None and not pitcher_mix.empty:
-                        
-                        if not pitch_mix.empty:
                             fig = px.pie(
-                                values=pitch_mix['percentage'],
-                                names=[get_pitch_type_name(pt) for pt in pitch_mix['pitch_type']],
-                                title="Pitch Types Thrown"
+                                values=pitcher_mix['percentage'],
+                                names=[get_pitch_type_name(pt) for pt in pitcher_mix['pitch_type']],
+                                title="Pitcher's Arsenal Usage"
                             )
                             fig.update_traces(textposition='inside', textinfo='percent+label')
                             st.plotly_chart(fig, use_container_width=True)
+                        else:
+                            st.info("No pitcher arsenal data available")
                     
                     # Performance by pitch type
-                    st.subheader("⚡ Performance by Pitch Type")
-                    pitch_performance = metrics_calc.calculate_performance_by_pitch_type(matchup_data)
+                    st.subheader("⚡ Batter Performance vs Pitcher's Arsenal")
+                    pitch_performance = metrics_calc.calculate_performance_by_pitch_type(batter_vs_pitches)
                     
                     if not pitch_performance.empty:
                         # Filter for pitches with minimum sample size
