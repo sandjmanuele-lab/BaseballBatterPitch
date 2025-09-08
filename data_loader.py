@@ -332,3 +332,64 @@ class DataLoader:
         except Exception as e:
             st.error(f"Error loading recent batter data: {str(e)}")
             return None
+
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes
+    def get_last_10_atbats(_self, batter_data, pitcher_handedness=None):
+        """
+        Get the last 10 at-bats with exit velocity data, pitch type, and results
+        Args:
+            batter_data: DataFrame with batter's plate appearance data
+            pitcher_handedness: Optional filter for pitcher handedness
+        Returns:
+            DataFrame with last 10 at-bats including exit velocity, pitch type, and results
+        """
+        if batter_data is None or batter_data.empty:
+            return pd.DataFrame()
+        
+        try:
+            # Filter for at-bats with contact events (where we have exit velocity data)
+            contact_data = batter_data[
+                (batter_data['events'].notna()) & 
+                (batter_data['launch_speed'].notna()) &
+                (batter_data['at_bat'] == True)
+            ].copy()
+            
+            # Apply pitcher handedness filter if specified
+            if pitcher_handedness and 'p_throws' in contact_data.columns:
+                contact_data = contact_data[contact_data['p_throws'] == pitcher_handedness]
+            
+            if contact_data.empty:
+                return pd.DataFrame()
+            
+            # Sort by game date and time to get most recent
+            if 'game_date' in contact_data.columns:
+                contact_data = contact_data.sort_values(['game_date'], ascending=False)
+            
+            # Get last 10 at-bats
+            last_10 = contact_data.head(10).copy()
+            
+            # Select and format relevant columns
+            if not last_10.empty:
+                result_columns = []
+                if 'game_date' in last_10.columns:
+                    result_columns.append('game_date')
+                if 'pitch_type' in last_10.columns:
+                    result_columns.append('pitch_type')
+                if 'launch_speed' in last_10.columns:
+                    result_columns.append('launch_speed')
+                if 'launch_angle' in last_10.columns:
+                    result_columns.append('launch_angle')
+                if 'events' in last_10.columns:
+                    result_columns.append('events')
+                if 'hit_distance_sc' in last_10.columns:
+                    result_columns.append('hit_distance_sc')
+                if 'p_throws' in last_10.columns:
+                    result_columns.append('p_throws')
+                
+                return last_10[result_columns].reset_index(drop=True)
+            
+            return pd.DataFrame()
+            
+        except Exception as e:
+            st.warning(f"Error getting last 10 at-bats: {str(e)}")
+            return pd.DataFrame()
