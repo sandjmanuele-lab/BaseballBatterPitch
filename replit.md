@@ -2,7 +2,14 @@
 
 ## Overview
 
-This is a Streamlit web application that provides comprehensive MLB matchup analytics between batters and pitchers. The application leverages Baseball Savant data (via pybaseball) and MLB Stats API to deliver detailed performance metrics, pitch analysis, and advanced offensive statistics. Users can search for specific player matchups, analyze pitch mix data, and explore batting performance with visual charts and statistical breakdowns.
+This is a Streamlit web application that provides comprehensive MLB matchup analytics between batters and pitchers. The application leverages Baseball Savant data (via pybaseball) and MLB Stats API to deliver detailed performance metrics, pitch analysis, and advanced offensive statistics. 
+
+The app offers three analysis modes:
+- **Batter vs Specific Pitcher's Arsenal**: Shows how a batter performs against the types of pitches a specific pitcher typically throws (rather than direct head-to-head matchups)
+- **Batter vs All Pitchers**: Comprehensive season analysis for a batter against all opponents  
+- **Pitcher vs All Batters**: Pitching performance analysis showing results against all batters faced
+
+Users can search for specific players, analyze pitch mix data, and explore batting/pitching performance with visual charts and statistical breakdowns.
 
 ## User Preferences
 
