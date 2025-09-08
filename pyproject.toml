@@ -10,4 +10,5 @@ dependencies = [
     "plotly>=6.3.0",
     "pybaseball>=2.2.7",
     "streamlit>=1.49.1",
+    "trafilatura>=2.0.0",
 ]

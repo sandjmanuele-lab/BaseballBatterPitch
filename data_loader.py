@@ -17,6 +17,13 @@ except ImportError:
     st.error("MLB-StatsAPI library not found. Please install it to use this application.")
     st.stop()
 
+try:
+    import trafilatura
+    import re
+except ImportError:
+    st.warning("Web scraping functionality not available. Using fallback roster data.")
+    trafilatura = None
+
 class DataLoader:
     """
     Handles loading and caching of MLB data from Baseball Savant and MLB Stats API
@@ -259,6 +266,125 @@ class DataLoader:
         return data
     
     @st.cache_data(ttl=3600)  # Cache for 1 hour
+    def get_rotowire_roster(_self, team_name):
+        """
+        Scrape team roster from rotowire.com
+        Args:
+            team_name: Full team name (e.g., "New York Yankees")
+        Returns:
+            List of player dictionaries with id, name, and position
+        """
+        if not trafilatura:
+            return []
+        
+        try:
+            # Team name to rotowire URL mapping
+            team_url_map = {
+                "Arizona Diamondbacks": "arizona-diamondbacks-ari",
+                "Atlanta Braves": "atlanta-braves-atl",
+                "Baltimore Orioles": "baltimore-orioles-bal",
+                "Boston Red Sox": "boston-red-sox-bos",
+                "Chicago Cubs": "chicago-cubs-chc",
+                "Chicago White Sox": "chicago-white-sox-cws",
+                "Cincinnati Reds": "cincinnati-reds-cin",
+                "Cleveland Guardians": "cleveland-guardians-cle",
+                "Colorado Rockies": "colorado-rockies-col",
+                "Detroit Tigers": "detroit-tigers-det",
+                "Houston Astros": "houston-astros-hou",
+                "Kansas City Royals": "kansas-city-royals-kc",
+                "Los Angeles Angels": "los-angeles-angels-laa",
+                "Los Angeles Dodgers": "los-angeles-dodgers-lad",
+                "Miami Marlins": "miami-marlins-mia",
+                "Milwaukee Brewers": "milwaukee-brewers-mil",
+                "Minnesota Twins": "minnesota-twins-min",
+                "New York Mets": "new-york-mets-nym",
+                "New York Yankees": "new-york-yankees-nyy",
+                "Oakland Athletics": "oakland-athletics-oak",
+                "Philadelphia Phillies": "philadelphia-phillies-phi",
+                "Pittsburgh Pirates": "pittsburgh-pirates-pit",
+                "San Diego Padres": "san-diego-padres-sd",
+                "San Francisco Giants": "san-francisco-giants-sf",
+                "Seattle Mariners": "seattle-mariners-sea",
+                "St. Louis Cardinals": "st-louis-cardinals-stl",
+                "Tampa Bay Rays": "tampa-bay-rays-tb",
+                "Texas Rangers": "texas-rangers-tex",
+                "Toronto Blue Jays": "toronto-blue-jays-tor",
+                "Washington Nationals": "washington-nationals-was"
+            }
+            
+            team_slug = team_url_map.get(team_name)
+            if not team_slug:
+                return []
+            
+            # Construct rotowire URL
+            url = f"https://www.rotowire.com/baseball/team/{team_slug}"
+            
+            # Download and extract content
+            downloaded = trafilatura.fetch_url(url)
+            if not downloaded:
+                return []
+            
+            text_content = trafilatura.extract(downloaded)
+            if not text_content:
+                return []
+            
+            # Parse player names from the content
+            players = []
+            
+            # Look for player names patterns in the text
+            # Rotowire typically lists players with positions
+            lines = text_content.split('\n')
+            
+            # Common position abbreviations
+            positions = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'OF', 'IF', 'P', 'SP', 'RP']
+            
+            player_count = 0
+            for line in lines:
+                line = line.strip()
+                if not line:
+                    continue
+                
+                # Look for patterns like "Player Name Position" or "Player Name (Position)"
+                for pos in positions:
+                    if pos in line and len(line.split()) >= 2:
+                        # Extract potential player name
+                        words = line.split()
+                        name_words = []
+                        
+                        for word in words:
+                            if word in positions or word.startswith('(') or word.endswith(')'):
+                                break
+                            if word.replace(',', '').replace('.', '').isalpha():
+                                name_words.append(word.replace(',', '').replace('.', ''))
+                        
+                        if len(name_words) >= 2:  # At least first and last name
+                            full_name = ' '.join(name_words)
+                            
+                            # Avoid duplicates and common false positives
+                            if (full_name not in [p['name'] for p in players] and 
+                                len(full_name) > 5 and 
+                                not any(word.lower() in ['team', 'roster', 'depth', 'chart', 'news'] for word in name_words)):
+                                
+                                players.append({
+                                    'id': 999000 + player_count,  # Temporary ID
+                                    'name': full_name,
+                                    'position': pos
+                                })
+                                player_count += 1
+                                
+                                if len(players) >= 15:  # Limit to reasonable roster size
+                                    break
+                
+                if len(players) >= 15:
+                    break
+            
+            return players[:15]  # Return up to 15 players
+            
+        except Exception as e:
+            st.warning(f"Could not scrape roster from rotowire: {str(e)}")
+            return []
+
+    @st.cache_data(ttl=3600)  # Cache for 1 hour
     def get_team_roster(_self, team_name, year=None):
         """
         Get team roster with API fallback to known players
@@ -349,9 +475,15 @@ class DataLoader:
             ]
         }
         
+        # Try scraping from rotowire as secondary option
+        rotowire_roster = _self.get_rotowire_roster(team_name)
+        if rotowire_roster:
+            st.info(f"Using roster data from rotowire.com for {team_name}")
+            return rotowire_roster
+        
         # Use fallback roster if available
         if team_name in fallback_rosters:
-            st.info(f"Using known star players for {team_name} (API roster unavailable)")
+            st.info(f"Using known star players for {team_name} (API and web data unavailable)")
             return fallback_rosters[team_name]
         else:
             # Create a generic roster using player search for other teams
