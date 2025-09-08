@@ -192,13 +192,23 @@ if analysis_type not in ["Pitcher vs All Batters", "Team Batting Roster", "Daily
 # Minimum sample size (not needed for roster display)
 min_pitches = None
 if analysis_type not in ["Team Batting Roster", "Daily Lineups"]:
-    min_pitches = st.sidebar.slider(
-        "Minimum Pitches for Analysis",
-        min_value=10,
-        max_value=100,
-        value=25,
-        step=5
+    use_min_pitches = st.sidebar.checkbox(
+        "Enable Minimum Pitches Filter", 
+        value=True,
+        help="Filter out players/matchups with insufficient sample size"
     )
+    
+    if use_min_pitches:
+        min_pitches = st.sidebar.slider(
+            "Minimum Pitches for Analysis",
+            min_value=5,
+            max_value=100,
+            value=25,
+            step=5
+        )
+    else:
+        min_pitches = 1  # Set to 1 to include almost all data when disabled
+        st.sidebar.info("ℹ️ Minimum pitches filter disabled - showing all available data")
 
 # Clear history buttons (only show if there's history to clear)
 if st.session_state.batter_history or st.session_state.pitcher_history:
@@ -344,8 +354,13 @@ if search_clicked:
                     st.info(f"🥎 Analysis filtered to show batter performance vs {handedness_text} pitchers only")
                 
                 if batter_vs_pitches is None or len(batter_vs_pitches) < min_pitches:
-                    st.warning(f"Insufficient data for this analysis. Found {len(batter_vs_pitches) if batter_vs_pitches is not None else 0} pitches against relevant pitch types (minimum: {min_pitches})")
-                    st.info("Try expanding the date range or lowering the minimum pitch requirement.")
+                    data_count = len(batter_vs_pitches) if batter_vs_pitches is not None else 0
+                    if min_pitches > 1:
+                        st.warning(f"Insufficient data for this analysis. Found {data_count} pitches against relevant pitch types (minimum: {min_pitches})")
+                        st.info("Try expanding the date range, lowering the minimum pitch requirement, or disabling the minimum pitches filter.")
+                    else:
+                        st.warning(f"No data found for this analysis. Found {data_count} pitches against relevant pitch types.")
+                        st.info("Try expanding the date range or selecting different players.")
                 else:
                     # Pitcher defensive metrics by batter handedness
                     st.subheader("🛡️ Pitcher's Defensive Performance by Batter Handedness")
@@ -1040,7 +1055,7 @@ if search_clicked:
                                 if pitcher_handedness and 'p_throws' in filtered_data.columns:
                                     filtered_data = filtered_data[filtered_data['p_throws'] == pitcher_handedness]
                                 
-                                if len(filtered_data) >= 10:  # Minimum sample size (more lenient since we're using all pitchers)
+                                if len(filtered_data) >= min_pitches:  # Minimum sample size
                                     # Calculate overall metrics against this pitcher's pitch arsenal
                                     overall_metrics = metrics_calc.calculate_batter_metrics(filtered_data)
                                     
@@ -1110,7 +1125,7 @@ if search_clicked:
                             pitch_performance = result['pitch_performance']
                             
                             # Only show if they faced multiple pitch types or significant data
-                            if len(pitch_performance) > 1 or pitch_performance['pitches'].sum() >= 10:
+                            if len(pitch_performance) > 1 or pitch_performance['pitches'].sum() >= min_pitches:
                                 with st.expander(f"📊 {player_name} vs {pitcher_info['name']}'s Arsenal - Pitch Breakdown"):
                                     # Format pitch performance similar to individual analysis
                                     display_pitch_df = pitch_performance[['pitch_type', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
@@ -1390,7 +1405,7 @@ if search_clicked:
                                 if pitcher_handedness and 'p_throws' in filtered_data.columns:
                                     filtered_data = filtered_data[filtered_data['p_throws'] == pitcher_handedness]
                                 
-                                if len(filtered_data) >= 10:  # Minimum sample size
+                                if len(filtered_data) >= min_pitches:  # Minimum sample size
                                     # Calculate comprehensive stats
                                     total_pitches = len(filtered_data)
                                     batting_metrics = metrics_calc.calculate_batting_metrics(filtered_data)
