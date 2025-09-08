@@ -430,6 +430,26 @@ if search_clicked:
                             display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
                             display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
                             
+                            # Calculate weighted averages for the bottom row
+                            total_pitches = display_df['Pitches'].sum()
+                            weighted_avg = (display_df['AVG'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                            weighted_slg = (display_df['SLG'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                            weighted_iso = (display_df['ISO'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                            weighted_barrel_rate = (display_df['Barrel Rate'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                            total_hr = display_df['HR'].sum()
+                            
+                            # Add average row
+                            avg_row = {
+                                'Pitch Type': 'AVERAGE',
+                                'Pitches': total_pitches,
+                                'AVG': weighted_avg,
+                                'SLG': weighted_slg,
+                                'ISO': weighted_iso,
+                                'Barrel Rate': weighted_barrel_rate,
+                                'HR': total_hr
+                            }
+                            display_df = pd.concat([display_df, pd.DataFrame([avg_row])], ignore_index=True)
+                            
                             # Format numeric columns with bold highlighting for exceptional stats
                             display_df['AVG'] = display_df['AVG'].apply(lambda x: f"{x:.3f}")
                             display_df['SLG'] = display_df['SLG'].apply(lambda x: f"{x:.3f}")
