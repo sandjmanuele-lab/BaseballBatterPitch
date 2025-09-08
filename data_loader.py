@@ -27,6 +27,26 @@ class DataLoader:
         self.data_cache = {}
     
     @st.cache_data(ttl=3600)  # Cache for 1 hour
+    def get_pitcher_handedness(_self, pitcher_id):
+        """
+        Get pitcher's handedness information
+        Args:
+            pitcher_id: MLB player ID
+        Returns:
+            String: 'L' for left-handed, 'R' for right-handed, or None if not found
+        """
+        try:
+            player_info = mlb.get('people', {'personIds': pitcher_id})
+            if player_info and 'people' in player_info and len(player_info['people']) > 0:
+                pitcher = player_info['people'][0]
+                if 'pitchHand' in pitcher and 'code' in pitcher['pitchHand']:
+                    return pitcher['pitchHand']['code']
+            return None
+        except Exception as e:
+            st.warning(f"Could not retrieve pitcher handedness: {str(e)}")
+            return None
+
+    @st.cache_data(ttl=3600)  # Cache for 1 hour
     def lookup_player(_self, name_input):
         """
         Look up player ID and basic information
@@ -222,6 +242,7 @@ class DataLoader:
     def get_batter_vs_pitch_mix(_self, batter_id, pitcher_id, start_date, end_date):
         """
         Get batter's performance against the pitcher's typical pitch mix
+        Filters batter data to only include at-bats vs pitchers of same handedness
         Returns batter performance vs each pitch type that the pitcher throws
         """
         try:
@@ -231,16 +252,30 @@ class DataLoader:
             # Get pitcher's pitch mix first
             pitcher_data = pyb.statcast_pitcher(start_str, end_str, pitcher_id)
             if pitcher_data is None or pitcher_data.empty:
-                return None, None
+                return None, None, None
+            
+            # Get pitcher handedness
+            pitcher_handedness = _self.get_pitcher_handedness(pitcher_id)
+            if not pitcher_handedness:
+                st.warning(f"Could not determine pitcher handedness. Showing all data.")
             
             # Get batter's overall data
             batter_data = pyb.statcast_batter(start_str, end_str, batter_id)
             if batter_data is None or batter_data.empty:
-                return None, None
+                return None, None, None
             
             # Clean both datasets
             pitcher_data = _self._clean_statcast_data(pitcher_data)
             batter_data = _self._clean_statcast_data(batter_data)
+            
+            # Filter batter data by pitcher handedness
+            if pitcher_handedness and 'p_throws' in batter_data.columns:
+                original_count = len(batter_data)
+                batter_data = batter_data[batter_data['p_throws'] == pitcher_handedness]
+                filtered_count = len(batter_data)
+                st.info(f"Filtered to {filtered_count} pitches vs {pitcher_handedness}H pitchers (from {original_count} total)")
+            elif pitcher_handedness:
+                st.warning("Pitcher handedness data not available in batter dataset. Showing all data.")
             
             # Calculate pitcher's pitch mix
             pitch_mix = pitcher_data.groupby('pitch_type').size().reset_index(name='count')
@@ -253,11 +288,11 @@ class DataLoader:
             # Get batter's performance against these pitch types
             batter_vs_pitches = batter_data[batter_data['pitch_type'].isin(significant_pitches)]
             
-            return batter_vs_pitches, pitch_mix
+            return batter_vs_pitches, pitch_mix, pitcher_handedness
             
         except Exception as e:
             st.error(f"Error loading batter vs pitch mix data: {str(e)}")
-            return None, None
+            return None, None, None
     
     @st.cache_data(ttl=1800)  # Cache for 30 minutes
     def get_recent_batter_data(_self, player_id, start_date, end_date, last_n_atbats=None):
