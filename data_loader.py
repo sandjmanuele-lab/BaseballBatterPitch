@@ -265,6 +265,134 @@ class DataLoader:
         
         return data
     
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes (lineups change daily)
+    def get_daily_lineups(_self):
+        """
+        Scrape daily MLB lineups from rotowire.com
+        Returns:
+            Dict with team names as keys and lineup data as values
+        """
+        if not trafilatura:
+            return {}
+        
+        try:
+            url = "https://www.rotowire.com/baseball/daily-lineups.php"
+            
+            # Download and extract content
+            downloaded = trafilatura.fetch_url(url)
+            if not downloaded:
+                return {}
+            
+            text_content = trafilatura.extract(downloaded)
+            if not text_content:
+                return {}
+            
+            # Parse daily lineups from the content
+            lineups = {}
+            
+            # Common MLB team abbreviations that might appear in lineups
+            team_abbrevs = {
+                'ARI': 'Arizona Diamondbacks', 'ATL': 'Atlanta Braves', 'BAL': 'Baltimore Orioles',
+                'BOS': 'Boston Red Sox', 'CHC': 'Chicago Cubs', 'CWS': 'Chicago White Sox',
+                'CIN': 'Cincinnati Reds', 'CLE': 'Cleveland Guardians', 'COL': 'Colorado Rockies',
+                'DET': 'Detroit Tigers', 'HOU': 'Houston Astros', 'KC': 'Kansas City Royals',
+                'LAA': 'Los Angeles Angels', 'LAD': 'Los Angeles Dodgers', 'MIA': 'Miami Marlins',
+                'MIL': 'Milwaukee Brewers', 'MIN': 'Minnesota Twins', 'NYM': 'New York Mets',
+                'NYY': 'New York Yankees', 'OAK': 'Oakland Athletics', 'PHI': 'Philadelphia Phillies',
+                'PIT': 'Pittsburgh Pirates', 'SD': 'San Diego Padres', 'SF': 'San Francisco Giants',
+                'SEA': 'Seattle Mariners', 'STL': 'St. Louis Cardinals', 'TB': 'Tampa Bay Rays',
+                'TEX': 'Texas Rangers', 'TOR': 'Toronto Blue Jays', 'WSH': 'Washington Nationals'
+            }
+            
+            lines = text_content.split('\n')
+            current_team = None
+            current_lineup = []
+            
+            # Common MLB first names for validation
+            common_first_names = {
+                'aaron', 'adam', 'adrian', 'albert', 'alex', 'andrew', 'anthony', 'austin', 'brandon', 
+                'brian', 'carlos', 'christian', 'christopher', 'corey', 'daniel', 'david', 'derek',
+                'dominic', 'eduardo', 'edwin', 'eric', 'fernando', 'francisco', 'garrett', 'george',
+                'giovanni', 'hunter', 'jacob', 'jake', 'james', 'jason', 'jesus', 'joey', 'john',
+                'jonathan', 'jordan', 'jose', 'josh', 'juan', 'justin', 'kevin', 'kyle', 'luis',
+                'marcus', 'mark', 'martin', 'matt', 'matthew', 'max', 'michael', 'miguel', 'mike',
+                'nathan', 'nelson', 'nick', 'omar', 'paul', 'pedro', 'rafael', 'richard', 'roberto',
+                'ronald', 'ryan', 'salvador', 'samuel', 'scott', 'steven', 'thomas', 'tim', 'tony',
+                'tyler', 'victor', 'vladimir', 'william', 'mookie', 'ozzie', 'yordan', 'gleyber',
+                'giancarlo', 'freddie', 'jazz', 'chas', 'bryce', 'manny', 'fernando', 'julio'
+            }
+            
+            for line in lines:
+                line = line.strip()
+                if not line:
+                    continue
+                
+                # Look for team names or abbreviations
+                for abbrev, full_name in team_abbrevs.items():
+                    if abbrev in line and (abbrev.lower() in line.lower() or full_name.lower() in line.lower()):
+                        # Save previous team's lineup if it exists
+                        if current_team and current_lineup:
+                            lineups[current_team] = current_lineup.copy()
+                        
+                        current_team = full_name
+                        current_lineup = []
+                        break
+                
+                # Look for player names in lineup format
+                if current_team and len(line) > 8 and len(line) < 60:
+                    words = line.split()
+                    if len(words) >= 2:
+                        # Check if line contains a batting order number (1-9)
+                        has_order_num = any(word.strip('.,()') in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] for word in words[:2])
+                        
+                        # Look for player name patterns
+                        name_words = []
+                        for word in words:
+                            clean_word = word.replace(',', '').replace('.', '').replace('(', '').replace(')', '').replace('1', '').replace('2', '').replace('3', '').replace('4', '').replace('5', '').replace('6', '').replace('7', '').replace('8', '').replace('9', '')
+                            
+                            if (clean_word.isalpha() and 
+                                len(clean_word) >= 2 and 
+                                clean_word.lower() not in ['vs', 'at', 'game', 'time', 'lineup', 'starting', 'probable', 'pitcher']):
+                                name_words.append(clean_word)
+                                
+                            if len(name_words) >= 3:  # Limit to avoid getting too much text
+                                break
+                        
+                        # Validate potential player name
+                        if (len(name_words) >= 2 and 
+                            name_words[0].lower() in common_first_names and
+                            len(' '.join(name_words)) <= 25):
+                            
+                            player_name = ' '.join(name_words)
+                            
+                            # Avoid duplicates and add to lineup
+                            if player_name not in [p.get('name', '') for p in current_lineup]:
+                                batting_order = None
+                                for word in words[:2]:
+                                    clean_num = word.strip('.,()') 
+                                    if clean_num.isdigit() and 1 <= int(clean_num) <= 9:
+                                        batting_order = int(clean_num)
+                                        break
+                                
+                                current_lineup.append({
+                                    'name': player_name,
+                                    'order': batting_order or len(current_lineup) + 1,
+                                    'position': 'Unknown'  # Position detection could be added later
+                                })
+                                
+                                if len(current_lineup) >= 9:  # Standard lineup size
+                                    break
+            
+            # Add the last team's lineup
+            if current_team and current_lineup:
+                lineups[current_team] = current_lineup
+            
+            return lineups
+            
+        except Exception as e:
+            st.warning(f"Could not scrape daily lineups from rotowire: {str(e)}")
+            return {}
+
     @st.cache_data(ttl=3600)  # Cache for 1 hour
     def get_rotowire_roster(_self, team_name):
         """

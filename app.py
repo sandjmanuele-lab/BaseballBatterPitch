@@ -12,6 +12,49 @@ from data_loader import DataLoader
 from metrics_calculator import MetricsCalculator
 from utils import format_number, get_pitch_type_name, validate_date_range
 
+def _display_team_lineup(team_name, lineup):
+    """Helper function to display a team's starting lineup"""
+    st.markdown(f"**🏟️ {team_name}**")
+    
+    if not lineup:
+        st.write("No lineup data available")
+        return
+    
+    # Sort by batting order if available
+    sorted_lineup = sorted(lineup, key=lambda x: x.get('order', 99))
+    
+    # Display in two columns
+    col1, col2 = st.columns(2)
+    
+    # Split lineup into two halves
+    mid_point = len(sorted_lineup) // 2
+    first_half = sorted_lineup[:mid_point]
+    second_half = sorted_lineup[mid_point:]
+    
+    with col1:
+        for player in first_half:
+            order = player.get('order', '?')
+            name = player.get('name', 'Unknown')
+            position = player.get('position', '')
+            
+            if position and position != 'Unknown':
+                st.write(f"**{order}.** {name} ({position})")
+            else:
+                st.write(f"**{order}.** {name}")
+    
+    with col2:
+        for player in second_half:
+            order = player.get('order', '?')
+            name = player.get('name', 'Unknown')
+            position = player.get('position', '')
+            
+            if position and position != 'Unknown':
+                st.write(f"**{order}.** {name} ({position})")
+            else:
+                st.write(f"**{order}.** {name}")
+    
+    st.write("---")
+
 # Page configuration
 st.set_page_config(
     page_title="MLB Batter vs Pitcher Analytics",
@@ -74,7 +117,7 @@ pitcher_name = st.sidebar.text_input(
 # Analysis type
 analysis_type = st.sidebar.radio(
     "Analysis Type",
-    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher", "Team Batting Roster"]
+    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher", "Team Batting Roster", "Daily Lineups"]
 )
 
 # Team search (for team analysis)
@@ -94,7 +137,7 @@ if analysis_type in ["Team vs Specific Pitcher", "Team Batting Roster"]:
 
 # Recent at-bats filter (only for batter analysis)
 recent_atbats_filter = None
-if analysis_type not in ["Pitcher vs All Batters", "Team Batting Roster"]:
+if analysis_type not in ["Pitcher vs All Batters", "Team Batting Roster", "Daily Lineups"]:
     st.sidebar.subheader("Analysis Options")
     use_recent_filter = st.sidebar.checkbox("Limit to Recent At-Bats")
     if use_recent_filter:
@@ -106,7 +149,7 @@ if analysis_type not in ["Pitcher vs All Batters", "Team Batting Roster"]:
 
 # Minimum sample size (not needed for roster display)
 min_pitches = None
-if analysis_type != "Team Batting Roster":
+if analysis_type not in ["Team Batting Roster", "Daily Lineups"]:
     min_pitches = st.sidebar.slider(
         "Minimum Pitches for Analysis",
         min_value=10,
@@ -147,6 +190,9 @@ if search_clicked:
         if not team_name:
             st.error("Please select a team")
             st.stop()
+    elif analysis_type == "Daily Lineups":
+        # No validation needed for daily lineups
+        pass
     
     # Validate date range
     if not validate_date_range(start_date, end_date):
@@ -1150,6 +1196,58 @@ if search_clicked:
                 )
                 
                 st.caption(f"📈 **Roster loaded from**: Multiple sources including MLB API, rotowire.com, and known star players")
+
+            elif analysis_type == "Daily Lineups":
+                # Daily Lineups Display
+                st.header("📅 Today's MLB Starting Lineups")
+                st.info("Live starting lineups scraped from rotowire.com daily lineups page")
+                
+                # Get daily lineups
+                with st.spinner("Loading today's lineups..."):
+                    daily_lineups = data_loader.get_daily_lineups()
+                    
+                if not daily_lineups:
+                    st.warning("Could not load today's lineups. The page may not have lineup data available yet.")
+                    st.info("Lineups are typically posted 2-3 hours before game time.")
+                    st.stop()
+                
+                # Display lineups
+                st.subheader(f"🏟️ Starting Lineups for Today")
+                st.info(f"Found lineups for {len(daily_lineups)} teams")
+                
+                # Create tabs for each team if multiple teams have lineups
+                if len(daily_lineups) > 1:
+                    team_names = list(daily_lineups.keys())
+                    tabs = st.tabs(team_names)
+                    
+                    for tab, team in zip(tabs, team_names):
+                        with tab:
+                            lineup = daily_lineups[team]
+                            _display_team_lineup(team, lineup)
+                else:
+                    # Single team display
+                    for team, lineup in daily_lineups.items():
+                        _display_team_lineup(team, lineup)
+                
+                # Summary section
+                st.subheader("📊 Lineup Summary")
+                
+                total_players = sum(len(lineup) for lineup in daily_lineups.values())
+                teams_with_lineups = len(daily_lineups)
+                
+                col1, col2, col3 = st.columns(3)
+                
+                with col1:
+                    st.metric("Teams with Lineups", teams_with_lineups)
+                
+                with col2:
+                    st.metric("Total Players Listed", total_players)
+                
+                with col3:
+                    avg_lineup_size = total_players / teams_with_lineups if teams_with_lineups > 0 else 0
+                    st.metric("Average Lineup Size", f"{avg_lineup_size:.1f}")
+                
+                st.caption("📅 **Data source**: rotowire.com daily lineups page - updated throughout the day")
 
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
