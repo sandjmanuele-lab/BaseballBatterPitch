@@ -86,6 +86,18 @@ analysis_type = st.sidebar.radio(
     ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters"]
 )
 
+# Recent at-bats filter (only for batter analysis)
+recent_atbats_filter = None
+if analysis_type != "Pitcher vs All Batters":
+    st.sidebar.subheader("Analysis Options")
+    use_recent_filter = st.sidebar.checkbox("Limit to Recent At-Bats")
+    if use_recent_filter:
+        recent_atbats_filter = st.sidebar.selectbox(
+            "Number of Recent At-Bats",
+            [5, 10, 15, 20, 25, 45],
+            index=2  # Default to 15
+        )
+
 # Minimum sample size
 min_pitches = st.sidebar.slider(
     "Minimum Pitches for Analysis",

@@ -256,6 +256,45 @@ class MetricsCalculator:
         
         return pd.DataFrame(results)
     
+    def calculate_exit_velocity_by_pitch_type(self, data):
+        """
+        Calculate exit velocity metrics by pitch type
+        """
+        if data is None or data.empty:
+            return pd.DataFrame()
+        
+        # Filter for contact only (where launch_speed is available)
+        contact_data = data[data['launch_speed'].notna() & (data['launch_speed'] > 0)]
+        
+        if contact_data.empty:
+            return pd.DataFrame()
+        
+        # Group by pitch type and calculate exit velocity metrics
+        exit_velo_stats = []
+        
+        for pitch_type in contact_data['pitch_type'].unique():
+            pitch_data = contact_data[contact_data['pitch_type'] == pitch_type]
+            
+            if len(pitch_data) >= 3:  # Minimum sample size for exit velocity
+                avg_exit_velo = pitch_data['launch_speed'].mean()
+                max_exit_velo = pitch_data['launch_speed'].max()
+                hard_hit_rate = len(pitch_data[pitch_data['hard_hit'] == True]) / len(pitch_data)
+                barrel_rate = len(pitch_data[pitch_data['barrel'] == True]) / len(pitch_data)
+                
+                exit_velo_stats.append({
+                    'pitch_type': pitch_type,
+                    'contact_events': len(pitch_data),
+                    'avg_exit_velo': avg_exit_velo,
+                    'max_exit_velo': max_exit_velo,
+                    'hard_hit_rate': hard_hit_rate,
+                    'barrel_rate': barrel_rate
+                })
+        
+        if not exit_velo_stats:
+            return pd.DataFrame()
+        
+        return pd.DataFrame(exit_velo_stats).sort_values('avg_exit_velo', ascending=False)
+    
     def _empty_batter_metrics(self):
         """Return empty batter metrics dictionary"""
         return {

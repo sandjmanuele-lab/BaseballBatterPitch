@@ -258,3 +258,42 @@ class DataLoader:
         except Exception as e:
             st.error(f"Error loading batter vs pitch mix data: {str(e)}")
             return None, None
+    
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes
+    def get_recent_batter_data(_self, player_id, start_date, end_date, last_n_atbats=None):
+        """
+        Get recent at-bats for a batter, optionally limiting to last N at-bats
+        """
+        try:
+            start_str = start_date.strftime('%Y-%m-%d')
+            end_str = end_date.strftime('%Y-%m-%d')
+            
+            data = pyb.statcast_batter(start_str, end_str, player_id)
+            
+            if data is None or data.empty:
+                return None
+            
+            # Clean and process data
+            data = _self._clean_statcast_data(data)
+            
+            # If limiting to recent at-bats, filter by plate appearances
+            if last_n_atbats:
+                # Sort by game date and get most recent plate appearances
+                data = data.sort_values(['game_date'], ascending=False)
+                plate_appearances = data[data['plate_appearance'] == True]
+                
+                if len(plate_appearances) > last_n_atbats:
+                    # Get the game dates of the last N plate appearances
+                    recent_pa = plate_appearances.head(last_n_atbats)
+                    # Include all pitches from those plate appearances
+                    recent_game_dates = recent_pa['game_date'].unique()
+                    recent_ab_indices = recent_pa.index
+                    
+                    # Filter to only recent at-bats
+                    data = data[data.index.isin(recent_ab_indices)]
+            
+            return data
+            
+        except Exception as e:
+            st.error(f"Error loading recent batter data: {str(e)}")
+            return None
