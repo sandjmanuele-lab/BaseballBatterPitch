@@ -153,14 +153,35 @@ if search_clicked:
                 if batter_info is None or pitcher_info is None:
                     st.error("Player information not found")
                     st.stop()
-                st.header(f"📊 {batter_info['name']} vs {pitcher_info['name']}'s Pitch Mix")
+                header_text = f"📊 {batter_info['name']} vs {pitcher_info['name']}'s Pitch Mix"
+                if recent_atbats_filter:
+                    header_text += f" (Last {recent_atbats_filter} At-Bats)"
+                st.header(header_text)
                 st.subheader(f"Date Range: {start_date} to {end_date}")
-                st.info("This analysis shows how the batter performs against the types of pitches this pitcher typically throws.")
+                if recent_atbats_filter:
+                    st.info(f"Analysis limited to the batter's last {recent_atbats_filter} at-bats against the pitcher's typical arsenal.")
+                else:
+                    st.info("This analysis shows how the batter performs against the types of pitches this pitcher typically throws.")
                 
-                # Load batter vs pitch mix data
-                batter_vs_pitches, pitcher_mix = data_loader.get_batter_vs_pitch_mix(
-                    batter_info['id'], pitcher_info['id'], start_date, end_date
-                )
+                # Load batter vs pitch mix data (with recent filter if specified)
+                if recent_atbats_filter:
+                    batter_data_temp = data_loader.get_recent_batter_data(
+                        batter_info['id'], start_date, end_date, recent_atbats_filter
+                    )
+                    # Get pitcher's pitch mix from full season data
+                    _, pitcher_mix = data_loader.get_batter_vs_pitch_mix(
+                        batter_info['id'], pitcher_info['id'], start_date, end_date
+                    )
+                    # Filter batter's recent data to pitcher's significant pitch types
+                    if pitcher_mix is not None and not pitcher_mix.empty and batter_data_temp is not None:
+                        significant_pitches = pitcher_mix[pitcher_mix['percentage'] >= 5.0]['pitch_type'].tolist()
+                        batter_vs_pitches = batter_data_temp[batter_data_temp['pitch_type'].isin(significant_pitches)]
+                    else:
+                        batter_vs_pitches = None
+                else:
+                    batter_vs_pitches, pitcher_mix = data_loader.get_batter_vs_pitch_mix(
+                        batter_info['id'], pitcher_info['id'], start_date, end_date
+                    )
                 
                 if batter_vs_pitches is None or len(batter_vs_pitches) < min_pitches:
                     st.warning(f"Insufficient data for this analysis. Found {len(batter_vs_pitches) if batter_vs_pitches is not None else 0} pitches against relevant pitch types (minimum: {min_pitches})")
@@ -193,7 +214,7 @@ if search_clicked:
                                 title="Pitcher's Arsenal Usage"
                             )
                             fig.update_traces(textposition='inside', textinfo='percent+label')
-                            st.plotly_chart(fig, use_container_width=True)
+                            st.plotly_chart(fig, width='stretch')
                         else:
                             st.info("No pitcher arsenal data available")
                     
@@ -215,22 +236,67 @@ if search_clicked:
                             
                             st.dataframe(
                                 display_df,
-                                use_container_width=True,
+                                width='stretch',
                                 hide_index=True
                             )
                         else:
                             st.info("No pitch types with sufficient sample size (minimum 5 pitches)")
+                    
+                    # Exit velocity analysis
+                    st.subheader("⚡ Exit Velocity vs Pitcher's Arsenal")
+                    exit_velo_data = metrics_calc.calculate_exit_velocity_by_pitch_type(batter_vs_pitches)
+                    
+                    if not exit_velo_data.empty:
+                        col1, col2 = st.columns(2)
+                        
+                        with col1:
+                            # Exit velocity chart
+                            exit_velo_data['pitch_name'] = exit_velo_data['pitch_type'].apply(get_pitch_type_name)
+                            fig = px.bar(
+                                exit_velo_data,
+                                x='pitch_name',
+                                y='avg_exit_velo',
+                                title='Average Exit Velocity by Pitch Type',
+                                labels={'avg_exit_velo': 'Avg Exit Velocity (mph)', 'pitch_name': 'Pitch Type'}
+                            )
+                            fig.update_layout(showlegend=False)
+                            st.plotly_chart(fig, width='stretch')
+                        
+                        with col2:
+                            # Exit velocity table
+                            display_exit_df = exit_velo_data[['pitch_name', 'contact_events', 'avg_exit_velo', 'max_exit_velo', 'hard_hit_rate']].copy()
+                            display_exit_df.columns = ['Pitch Type', 'Contact', 'Avg EV', 'Max EV', 'Hard Hit %']
+                            display_exit_df['Avg EV'] = display_exit_df['Avg EV'].round(1)
+                            display_exit_df['Max EV'] = display_exit_df['Max EV'].round(1)
+                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1).astype(str) + '%'
+                            
+                            st.dataframe(
+                                display_exit_df,
+                                width='stretch',
+                                hide_index=True
+                            )
+                    else:
+                        st.info("No exit velocity data available for contact events")
             
             elif analysis_type == "Batter vs All Pitchers":
                 # Batter analysis against all pitchers
                 if batter_info is None:
                     st.error("Batter information not found")
                     st.stop()
-                st.header(f"📊 {batter_info['name']} - Season Analysis")
+                header_text = f"📊 {batter_info['name']} - Season Analysis"
+                if recent_atbats_filter:
+                    header_text += f" (Last {recent_atbats_filter} At-Bats)"
+                st.header(header_text)
                 st.subheader(f"Date Range: {start_date} to {end_date}")
                 
-                # Load batter data
-                batter_data = data_loader.get_batter_data(batter_info['id'], start_date, end_date)
+                # Load batter data (with recent filter if specified)
+                if recent_atbats_filter:
+                    batter_data = data_loader.get_recent_batter_data(
+                        batter_info['id'], start_date, end_date, recent_atbats_filter
+                    )
+                    st.info(f"Analysis limited to the batter's last {recent_atbats_filter} at-bats.")
+                else:
+                    batter_data = data_loader.get_batter_data(batter_info['id'], start_date, end_date)
                 
                 if batter_data is None or len(batter_data) == 0:
                     st.warning("No data found for this batter in the specified date range.")
@@ -297,7 +363,7 @@ if search_clicked:
                             )
                             
                             fig.update_layout(height=600, showlegend=False)
-                            st.plotly_chart(fig, use_container_width=True)
+                            st.plotly_chart(fig, width='stretch')
                             
                             # Performance table
                             display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
@@ -306,9 +372,47 @@ if search_clicked:
                             
                             st.dataframe(
                                 display_df,
-                                use_container_width=True,
+                                width='stretch',
                                 hide_index=True
                             )
+                        else:
+                            st.info("No pitch types with sufficient sample size for analysis")
+                    
+                    # Exit velocity analysis for all pitchers
+                    st.subheader("⚡ Exit Velocity vs All Pitch Types")
+                    exit_velo_data = metrics_calc.calculate_exit_velocity_by_pitch_type(batter_data)
+                    
+                    if not exit_velo_data.empty:
+                        col1, col2 = st.columns(2)
+                        
+                        with col1:
+                            # Exit velocity chart
+                            exit_velo_data['pitch_name'] = exit_velo_data['pitch_type'].apply(get_pitch_type_name)
+                            fig = px.bar(
+                                exit_velo_data,
+                                x='pitch_name',
+                                y='avg_exit_velo',
+                                title='Average Exit Velocity by Pitch Type',
+                                labels={'avg_exit_velo': 'Avg Exit Velocity (mph)', 'pitch_name': 'Pitch Type'}
+                            )
+                            fig.update_layout(showlegend=False)
+                            st.plotly_chart(fig, width='stretch')
+                        
+                        with col2:
+                            # Exit velocity table
+                            display_exit_df = exit_velo_data[['pitch_name', 'contact_events', 'avg_exit_velo', 'max_exit_velo', 'hard_hit_rate']].copy()
+                            display_exit_df.columns = ['Pitch Type', 'Contact', 'Avg EV', 'Max EV', 'Hard Hit %']
+                            display_exit_df['Avg EV'] = display_exit_df['Avg EV'].round(1)
+                            display_exit_df['Max EV'] = display_exit_df['Max EV'].round(1)
+                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1).astype(str) + '%'
+                            
+                            st.dataframe(
+                                display_exit_df,
+                                width='stretch',
+                                hide_index=True
+                            )
+                    else:
+                        st.info("No exit velocity data available for contact events")
             
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
@@ -366,7 +470,7 @@ if search_clicked:
                                 title="Pitch Usage %"
                             )
                             fig.update_traces(textposition='inside', textinfo='percent+label')
-                            st.plotly_chart(fig, use_container_width=True)
+                            st.plotly_chart(fig, width='stretch')
                         
                         with col2:
                             # Pitch effectiveness
@@ -383,7 +487,7 @@ if search_clicked:
                                 )
                                 fig.update_yaxis(title="Whiff Rate")
                                 fig.update_xaxis(title="Pitch Type")
-                                st.plotly_chart(fig, use_container_width=True)
+                                st.plotly_chart(fig, width='stretch')
                     
                     # Detailed pitch analysis table
                     st.subheader("⚡ Pitch Type Analysis")
@@ -403,7 +507,7 @@ if search_clicked:
                             
                             st.dataframe(
                                 display_df,
-                                use_container_width=True,
+                                width='stretch',
                                 hide_index=True
                             )
         
