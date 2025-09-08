@@ -527,7 +527,7 @@ class DataLoader:
             st.warning(f"Could not scrape roster from rotowire: {str(e)}")
             return []
 
-    @st.cache_data(ttl=3600)  # Cache for 1 hour
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes - shorter to allow updates
     def get_team_roster(_self, team_name, year=None):
         """
         Get team roster with API fallback to known players
@@ -593,28 +593,51 @@ class DataLoader:
                 {"id": 596059, "name": "Giancarlo Stanton", "position": "DH"},
                 {"id": 608324, "name": "Anthony Rizzo", "position": "1B"},
                 {"id": 596146, "name": "Gleyber Torres", "position": "2B"},
-                {"id": 621020, "name": "Juan Soto", "position": "LF"}
+                {"id": 621020, "name": "Juan Soto", "position": "LF"},
+                {"id": 666158, "name": "Anthony Volpe", "position": "SS"},
+                {"id": 606132, "name": "Jose Trevino", "position": "C"},
+                {"id": 572044, "name": "DJ LeMahieu", "position": "3B"}
             ],
             "Los Angeles Dodgers": [
                 {"id": 605141, "name": "Mookie Betts", "position": "RF"},
                 {"id": 518692, "name": "Freddie Freeman", "position": "1B"},
                 {"id": 571771, "name": "Max Muncy", "position": "3B"},
-                {"id": 518886, "name": "Justin Turner", "position": "DH"},
-                {"id": 608369, "name": "Will Smith", "position": "C"}
+                {"id": 608369, "name": "Will Smith", "position": "C"},
+                {"id": 660670, "name": "Shohei Ohtani", "position": "DH"},
+                {"id": 665487, "name": "Teoscar Hernandez", "position": "LF"},
+                {"id": 592450, "name": "Chris Taylor", "position": "CF"}
             ],
             "Houston Astros": [
                 {"id": 514888, "name": "Jose Altuve", "position": "2B"},
                 {"id": 621043, "name": "Alex Bregman", "position": "3B"},
                 {"id": 665489, "name": "Yordan Alvarez", "position": "DH"},
                 {"id": 621112, "name": "Kyle Tucker", "position": "RF"},
-                {"id": 663656, "name": "Jeremy Pena", "position": "SS"}
+                {"id": 663656, "name": "Jeremy Pena", "position": "SS"},
+                {"id": 665742, "name": "Yainer Diaz", "position": "C"},
+                {"id": 663538, "name": "Chas McCormick", "position": "LF"}
             ],
             "Atlanta Braves": [
                 {"id": 640449, "name": "Ronald Acuna Jr.", "position": "OF"},
-                {"id": 571448, "name": "Freddie Freeman", "position": "1B"},
-                {"id": 596115, "name": "Ozzie Albies", "position": "2B"},
-                {"id": 676059, "name": "Austin Riley", "position": "3B"},
-                {"id": 592518, "name": "Matt Olson", "position": "1B"}
+                {"id": 645277, "name": "Ozzie Albies", "position": "2B"},
+                {"id": 663656, "name": "Austin Riley", "position": "3B"},
+                {"id": 592518, "name": "Matt Olson", "position": "1B"},
+                {"id": 669701, "name": "Michael Harris II", "position": "CF"},
+                {"id": 669720, "name": "Spencer Strider", "position": "P"},
+                {"id": 641487, "name": "Sean Murphy", "position": "C"}
+            ],
+            "Boston Red Sox": [
+                {"id": 664702, "name": "Rafael Devers", "position": "3B"},
+                {"id": 676442, "name": "Jarren Duran", "position": "CF"},
+                {"id": 571431, "name": "Trevor Story", "position": "SS"},
+                {"id": 666971, "name": "Masataka Yoshida", "position": "LF"},
+                {"id": 665161, "name": "Tyler O'Neill", "position": "RF"}
+            ],
+            "Philadelphia Phillies": [
+                {"id": 571448, "name": "Bryce Harper", "position": "1B"},
+                {"id": 592833, "name": "Trea Turner", "position": "SS"},
+                {"id": 596847, "name": "Nick Castellanos", "position": "RF"},
+                {"id": 663656, "name": "Kyle Schwarber", "position": "LF"},
+                {"id": 592789, "name": "Alec Bohm", "position": "3B"}
             ]
         }
         
