@@ -426,8 +426,21 @@ if search_clicked:
                         if not pitch_performance.empty:
                             pitch_performance['pitch_name'] = pitch_performance['pitch_type'].apply(get_pitch_type_name)
                             
+                            # Add pitch usage percentages from pitcher_mix
+                            if pitcher_mix is not None and not pitcher_mix.empty:
+                                # Create a mapping of pitch_type to percentage
+                                pitch_pct_map = dict(zip(pitcher_mix['pitch_type'], pitcher_mix['percentage']))
+                                
+                                # Add percentages to pitch names
+                                pitch_performance['pitch_name_with_pct'] = pitch_performance.apply(
+                                    lambda row: f"{row['pitch_name']} ({pitch_pct_map.get(row['pitch_type'], 0):.1f}%)", 
+                                    axis=1
+                                )
+                            else:
+                                pitch_performance['pitch_name_with_pct'] = pitch_performance['pitch_name']
+                            
                             # Create performance table with home runs
-                            display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
+                            display_df = pitch_performance[['pitch_name_with_pct', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
                             display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
                             
                             # Calculate weighted averages for the bottom row
@@ -438,7 +451,32 @@ if search_clicked:
                             weighted_barrel_rate = (display_df['Barrel Rate'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
                             total_hr = display_df['HR'].sum()
                             
-                            # Add average row
+                            # Calculate averages for pitches thrown over 20% of the time
+                            if pitcher_mix is not None and not pitcher_mix.empty:
+                                top_pitches = pitcher_mix[pitcher_mix['percentage'] > 20]['pitch_type'].tolist()
+                                top_pitch_performance = pitch_performance[pitch_performance['pitch_type'].isin(top_pitches)]
+                                
+                                if not top_pitch_performance.empty:
+                                    top_total_pitches = top_pitch_performance['pitches'].sum()
+                                    top_weighted_avg = (top_pitch_performance['avg'] * top_pitch_performance['pitches']).sum() / top_total_pitches if top_total_pitches > 0 else 0
+                                    top_weighted_slg = (top_pitch_performance['slg'] * top_pitch_performance['pitches']).sum() / top_total_pitches if top_total_pitches > 0 else 0
+                                    top_weighted_iso = (top_pitch_performance['iso'] * top_pitch_performance['pitches']).sum() / top_total_pitches if top_total_pitches > 0 else 0
+                                    top_weighted_barrel_rate = (top_pitch_performance['barrel_rate'] * top_pitch_performance['pitches']).sum() / top_total_pitches if top_total_pitches > 0 else 0
+                                    top_total_hr = top_pitch_performance['home_runs'].sum()
+                                    
+                                    # Add top pitches average row
+                                    top_avg_row = {
+                                        'Pitch Type': 'VS TOP PITCHES',
+                                        'Pitches': top_total_pitches,
+                                        'AVG': top_weighted_avg,
+                                        'SLG': top_weighted_slg,
+                                        'ISO': top_weighted_iso,
+                                        'Barrel Rate': top_weighted_barrel_rate,
+                                        'HR': top_total_hr
+                                    }
+                                    display_df = pd.concat([display_df, pd.DataFrame([top_avg_row])], ignore_index=True)
+                            
+                            # Add overall average row
                             avg_row = {
                                 'Pitch Type': 'AVERAGE',
                                 'Pitches': total_pitches,
