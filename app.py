@@ -80,15 +80,28 @@ pitcher_name = st.sidebar.text_input(
     placeholder="e.g., Cole, Gerrit"
 )
 
+# Team selection (for Team vs Pitcher analysis)
+team_abbreviation = None
+if analysis_type == "Team vs Pitcher":
+    team_abbreviation = st.sidebar.selectbox(
+        "Select Team",
+        [
+            "LAA", "HOU", "OAK", "TOR", "ATL", "MIL", "STL", "CHC", "ARI", "LAD", 
+            "SF", "CLE", "SEA", "MIA", "NYM", "WSH", "BAL", "SD", "PHI", "PIT", 
+            "TEX", "TB", "BOS", "CIN", "COL", "KC", "DET", "MIN", "CWS", "NYY"
+        ],
+        index=0
+    )
+
 # Analysis type
 analysis_type = st.sidebar.radio(
     "Analysis Type",
-    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters"]
+    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Pitcher"]
 )
 
 # Recent at-bats filter (only for batter analysis)
 recent_atbats_filter = None
-if analysis_type != "Pitcher vs All Batters":
+if analysis_type not in ["Pitcher vs All Batters", "Team vs Pitcher"]:
     st.sidebar.subheader("Analysis Options")
     use_recent_filter = st.sidebar.checkbox("Limit to Recent At-Bats")
     if use_recent_filter:
@@ -112,7 +125,7 @@ search_clicked = st.sidebar.button("🔍 Analyze Matchup", type="primary")
 
 # Main content area
 if search_clicked:
-    if not batter_name and analysis_type != "Pitcher vs All Batters":
+    if not batter_name and analysis_type not in ["Pitcher vs All Batters", "Team vs Pitcher"]:
         st.error("Please enter a batter name")
         st.stop()
     
@@ -120,7 +133,7 @@ if search_clicked:
         st.error("Please enter a pitcher name for specific matchup analysis")
         st.stop()
     
-    if not pitcher_name and analysis_type == "Pitcher vs All Batters":
+    if not pitcher_name and analysis_type in ["Pitcher vs All Batters", "Team vs Pitcher"]:
         st.error("Please enter a pitcher name")
         st.stop()
     
