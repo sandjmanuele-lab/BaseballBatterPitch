@@ -26,6 +26,26 @@ class DataLoader:
         self.player_cache = {}
         self.data_cache = {}
     
+    @st.cache_data(ttl=3600)  # Cache for 1 hour  
+    def get_batter_handedness(_self, batter_id):
+        """
+        Get batter's handedness information
+        Args:
+            batter_id: MLB player ID
+        Returns:
+            String: 'L' for left-handed, 'R' for right-handed, or None if not found
+        """
+        try:
+            player_info = mlb.get('people', {'personIds': batter_id})
+            if player_info and 'people' in player_info and len(player_info['people']) > 0:
+                batter = player_info['people'][0]
+                if 'batSide' in batter and 'code' in batter['batSide']:
+                    return batter['batSide']['code']
+            return None
+        except Exception as e:
+            st.warning(f"Could not retrieve batter handedness: {str(e)}")
+            return None
+
     @st.cache_data(ttl=3600)  # Cache for 1 hour
     def get_pitcher_handedness(_self, pitcher_id):
         """
@@ -239,6 +259,51 @@ class DataLoader:
         return data
     
     @st.cache_data(ttl=1800)  # Cache for 30 minutes
+    def get_pitcher_vs_batter_handedness(_self, pitcher_id, start_date, end_date):
+        """
+        Get pitcher's performance split by batter handedness (LHB vs RHB)
+        Returns pitcher's pitch mix and performance vs left-handed and right-handed batters
+        """
+        try:
+            start_str = start_date.strftime('%Y-%m-%d')
+            end_str = end_date.strftime('%Y-%m-%d')
+            
+            # Get pitcher's data
+            pitcher_data = pyb.statcast_pitcher(start_str, end_str, pitcher_id)
+            if pitcher_data is None or pitcher_data.empty:
+                return None, None
+            
+            # Clean the data
+            pitcher_data = _self._clean_statcast_data(pitcher_data)
+            
+            # Split by batter handedness if available
+            results = {}
+            if 'stand' in pitcher_data.columns:
+                # Get LHB (left-handed batters) data
+                lhb_data = pitcher_data[pitcher_data['stand'] == 'L']
+                if not lhb_data.empty:
+                    lhb_mix = lhb_data.groupby('pitch_type').size().reset_index(name='count')
+                    lhb_mix['percentage'] = (lhb_mix['count'] / len(lhb_data)) * 100
+                    lhb_mix = lhb_mix.sort_values('percentage', ascending=False)
+                    results['LHB'] = lhb_mix
+                
+                # Get RHB (right-handed batters) data  
+                rhb_data = pitcher_data[pitcher_data['stand'] == 'R']
+                if not rhb_data.empty:
+                    rhb_mix = rhb_data.groupby('pitch_type').size().reset_index(name='count')
+                    rhb_mix['percentage'] = (rhb_mix['count'] / len(rhb_data)) * 100
+                    rhb_mix = rhb_mix.sort_values('percentage', ascending=False)
+                    results['RHB'] = rhb_mix
+                
+                return results, pitcher_data
+            else:
+                # No handedness data available
+                return None, pitcher_data
+                
+        except Exception as e:
+            st.error(f"Error loading pitcher vs batter handedness data: {str(e)}")
+            return None, None
+
     def get_batter_vs_pitch_mix(_self, batter_id, pitcher_id, start_date, end_date):
         """
         Get batter's performance against the pitcher's typical pitch mix
