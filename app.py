@@ -192,6 +192,120 @@ if search_clicked:
                     st.warning(f"Insufficient data for this analysis. Found {len(batter_vs_pitches) if batter_vs_pitches is not None else 0} pitches against relevant pitch types (minimum: {min_pitches})")
                     st.info("Try expanding the date range or lowering the minimum pitch requirement.")
                 else:
+                    # Pitcher defensive metrics by batter handedness
+                    st.subheader("🛡️ Pitcher's Defensive Performance by Batter Handedness")
+                    
+                    # Get pitcher's raw data for defensive metrics calculation
+                    handedness_split, pitcher_raw_data = data_loader.get_pitcher_vs_batter_handedness(
+                        pitcher_info['id'], start_date, end_date
+                    )
+                    
+                    if pitcher_raw_data is not None and not pitcher_raw_data.empty:
+                        defensive_metrics = metrics_calc.calculate_pitcher_defensive_metrics_by_handedness(pitcher_raw_data)
+                        
+                        if defensive_metrics and len(defensive_metrics) > 0:
+                            # Get batter handedness for highlighting
+                            batter_handedness = data_loader.get_batter_handedness(batter_info['id'])
+                            
+                            # Display metrics in columns
+                            def_col1, def_col2 = st.columns(2)
+                            
+                            # Left-handed batters metrics
+                            with def_col1:
+                                st.markdown("**vs Left-Handed Batters**")
+                                if 'LHB' in defensive_metrics:
+                                    lhb_metrics = defensive_metrics['LHB']
+                                    
+                                    # Highlight this section if the current batter is left-handed
+                                    if batter_handedness == 'L':
+                                        st.markdown("🎯 *Current batter matchup*")
+                                    
+                                    metric_col1, metric_col2 = st.columns(2)
+                                    with metric_col1:
+                                        barrel_val = f"{(lhb_metrics['barrel_rate'] * 100):.1f}%"
+                                        if lhb_metrics['barrel_rate'] * 100 > 12.5:
+                                            barrel_val = f"**{barrel_val}**"
+                                        st.metric("Barrel Rate", barrel_val)
+                                        
+                                        ev_val = f"{lhb_metrics['avg_exit_velo']:.1f} mph"
+                                        if lhb_metrics['avg_exit_velo'] > 90:
+                                            ev_val = f"**{ev_val}**"
+                                        st.metric("Avg Exit Velocity", ev_val)
+                                        
+                                        hr9_val = f"{lhb_metrics['hr_per_9']:.2f}"
+                                        if lhb_metrics['hr_per_9'] > 1.5:
+                                            hr9_val = f"**{hr9_val}**"
+                                        st.metric("HR/9", hr9_val)
+                                    
+                                    with metric_col2:
+                                        hard_hit_val = f"{(lhb_metrics['hard_hit_rate'] * 100):.1f}%"
+                                        if lhb_metrics['hard_hit_rate'] * 100 > 40:
+                                            hard_hit_val = f"**{hard_hit_val}**"
+                                        st.metric("Hard Hit Rate", hard_hit_val)
+                                        
+                                        fb_val = f"{(lhb_metrics['flyball_rate'] * 100):.1f}%"
+                                        st.metric("Flyball Rate", fb_val)
+                                        
+                                        hrfb_val = f"{(lhb_metrics['hr_per_fb'] * 100):.1f}%"
+                                        if lhb_metrics['hr_per_fb'] * 100 > 15:
+                                            hrfb_val = f"**{hrfb_val}**"
+                                        st.metric("HR/FB Rate", hrfb_val)
+                                    
+                                    st.caption(f"Sample: {lhb_metrics['total_pitches']} pitches, {lhb_metrics['contact_events']} contact events")
+                                else:
+                                    st.info("No data available vs left-handed batters")
+                            
+                            # Right-handed batters metrics
+                            with def_col2:
+                                st.markdown("**vs Right-Handed Batters**")
+                                if 'RHB' in defensive_metrics:
+                                    rhb_metrics = defensive_metrics['RHB']
+                                    
+                                    # Highlight this section if the current batter is right-handed
+                                    if batter_handedness == 'R':
+                                        st.markdown("🎯 *Current batter matchup*")
+                                    
+                                    metric_col1, metric_col2 = st.columns(2)
+                                    with metric_col1:
+                                        barrel_val = f"{(rhb_metrics['barrel_rate'] * 100):.1f}%"
+                                        if rhb_metrics['barrel_rate'] * 100 > 12.5:
+                                            barrel_val = f"**{barrel_val}**"
+                                        st.metric("Barrel Rate", barrel_val)
+                                        
+                                        ev_val = f"{rhb_metrics['avg_exit_velo']:.1f} mph"
+                                        if rhb_metrics['avg_exit_velo'] > 90:
+                                            ev_val = f"**{ev_val}**"
+                                        st.metric("Avg Exit Velocity", ev_val)
+                                        
+                                        hr9_val = f"{rhb_metrics['hr_per_9']:.2f}"
+                                        if rhb_metrics['hr_per_9'] > 1.5:
+                                            hr9_val = f"**{hr9_val}**"
+                                        st.metric("HR/9", hr9_val)
+                                    
+                                    with metric_col2:
+                                        hard_hit_val = f"{(rhb_metrics['hard_hit_rate'] * 100):.1f}%"
+                                        if rhb_metrics['hard_hit_rate'] * 100 > 40:
+                                            hard_hit_val = f"**{hard_hit_val}**"
+                                        st.metric("Hard Hit Rate", hard_hit_val)
+                                        
+                                        fb_val = f"{(rhb_metrics['flyball_rate'] * 100):.1f}%"
+                                        st.metric("Flyball Rate", fb_val)
+                                        
+                                        hrfb_val = f"{(rhb_metrics['hr_per_fb'] * 100):.1f}%"
+                                        if rhb_metrics['hr_per_fb'] * 100 > 15:
+                                            hrfb_val = f"**{hrfb_val}**"
+                                        st.metric("HR/FB Rate", hrfb_val)
+                                    
+                                    st.caption(f"Sample: {rhb_metrics['total_pitches']} pitches, {rhb_metrics['contact_events']} contact events")
+                                else:
+                                    st.info("No data available vs right-handed batters")
+                        else:
+                            st.info("Insufficient data for defensive metrics analysis")
+                    else:
+                        st.info("No pitcher data available for defensive metrics")
+                    
+                    st.markdown("---")
+                    
                     # Display pitch mix analysis
                     col1, col2 = st.columns(2)
                     
