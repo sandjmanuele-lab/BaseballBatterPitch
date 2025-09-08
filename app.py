@@ -141,24 +141,25 @@ if search_clicked:
                 if batter_info is None or pitcher_info is None:
                     st.error("Player information not found")
                     st.stop()
-                st.header(f"📊 {batter_info['name']} vs {pitcher_info['name']}")
+                st.header(f"📊 {batter_info['name']} vs {pitcher_info['name']}'s Pitch Mix")
                 st.subheader(f"Date Range: {start_date} to {end_date}")
+                st.info("This analysis shows how the batter performs against the types of pitches this pitcher typically throws.")
                 
-                # Load matchup data
-                matchup_data = data_loader.get_batter_pitcher_matchup(
+                # Load batter vs pitch mix data
+                batter_vs_pitches, pitcher_mix = data_loader.get_batter_vs_pitch_mix(
                     batter_info['id'], pitcher_info['id'], start_date, end_date
                 )
                 
-                if matchup_data is None or len(matchup_data) < min_pitches:
-                    st.warning(f"Insufficient data for this matchup. Found {len(matchup_data) if matchup_data is not None else 0} pitches (minimum: {min_pitches})")
+                if batter_vs_pitches is None or len(batter_vs_pitches) < min_pitches:
+                    st.warning(f"Insufficient data for this analysis. Found {len(batter_vs_pitches) if batter_vs_pitches is not None else 0} pitches against relevant pitch types (minimum: {min_pitches})")
                     st.info("Try expanding the date range or lowering the minimum pitch requirement.")
                 else:
-                    # Display matchup analysis
+                    # Display pitch mix analysis
                     col1, col2 = st.columns(2)
                     
                     with col1:
-                        st.subheader("📈 Offensive Metrics")
-                        metrics = metrics_calc.calculate_batter_metrics(matchup_data)
+                        st.subheader("📈 Batter vs Pitch Mix")
+                        metrics = metrics_calc.calculate_batter_metrics(batter_vs_pitches)
                         
                         metric_col1, metric_col2 = st.columns(2)
                         with metric_col1:
@@ -169,11 +170,11 @@ if search_clicked:
                         with metric_col2:
                             st.metric("Home Runs", int(metrics['home_runs']))
                             st.metric("Barrel Rate", f"{format_number(metrics['barrel_rate'] * 100, 1)}%")
-                            st.metric("Total Pitches", len(matchup_data))
+                            st.metric("Total Pitches", len(batter_vs_pitches))
                     
                     with col2:
-                        st.subheader("🎯 Pitch Mix")
-                        pitch_mix = metrics_calc.calculate_pitch_mix(matchup_data)
+                        st.subheader("🎯 Pitcher's Typical Arsenal")
+                        if pitcher_mix is not None and not pitcher_mix.empty:
                         
                         if not pitch_mix.empty:
                             fig = px.pie(

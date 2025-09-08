@@ -217,3 +217,44 @@ class DataLoader:
             data['pitch_type'] = data['pitch_type'].fillna('UN')
         
         return data
+    
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes
+    def get_batter_vs_pitch_mix(_self, batter_id, pitcher_id, start_date, end_date):
+        """
+        Get batter's performance against the pitcher's typical pitch mix
+        Returns batter performance vs each pitch type that the pitcher throws
+        """
+        try:
+            start_str = start_date.strftime('%Y-%m-%d')
+            end_str = end_date.strftime('%Y-%m-%d')
+            
+            # Get pitcher's pitch mix first
+            pitcher_data = pyb.statcast_pitcher(start_str, end_str, pitcher_id)
+            if pitcher_data is None or pitcher_data.empty:
+                return None, None
+            
+            # Get batter's overall data
+            batter_data = pyb.statcast_batter(start_str, end_str, batter_id)
+            if batter_data is None or batter_data.empty:
+                return None, None
+            
+            # Clean both datasets
+            pitcher_data = _self._clean_statcast_data(pitcher_data)
+            batter_data = _self._clean_statcast_data(batter_data)
+            
+            # Calculate pitcher's pitch mix
+            pitch_mix = pitcher_data.groupby('pitch_type').size().reset_index(name='count')
+            pitch_mix['percentage'] = (pitch_mix['count'] / len(pitcher_data)) * 100
+            pitch_mix = pitch_mix.sort_values('percentage', ascending=False)
+            
+            # Filter for pitch types that represent at least 5% of pitcher's arsenal
+            significant_pitches = pitch_mix[pitch_mix['percentage'] >= 5.0]['pitch_type'].tolist()
+            
+            # Get batter's performance against these pitch types
+            batter_vs_pitches = batter_data[batter_data['pitch_type'].isin(significant_pitches)]
+            
+            return batter_vs_pitches, pitch_mix
+            
+        except Exception as e:
+            st.error(f"Error loading batter vs pitch mix data: {str(e)}")
+            return None, None
