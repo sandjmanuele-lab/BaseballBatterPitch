@@ -303,6 +303,89 @@ if search_clicked:
                             )
                     else:
                         st.info("No exit velocity data available for contact events")
+                    
+                    # Last 10 At-Bats section
+                    st.subheader("📋 Last 10 At-Bats vs Pitcher's Arsenal")
+                    
+                    # Get the source data for last 10 at-bats
+                    source_data = None
+                    if recent_atbats_filter and 'batter_data_temp' in locals():
+                        source_data = batter_data_temp
+                    else:
+                        # Get full season data for this analysis
+                        source_data = data_loader.get_batter_data(batter_info['id'], start_date, end_date)
+                    
+                    if source_data is not None and not source_data.empty:
+                        last_10_atbats = data_loader.get_last_10_atbats(source_data, pitcher_handedness)
+                        
+                        if not last_10_atbats.empty and len(last_10_atbats) > 0:
+                            # Format the display data
+                            display_atbats = last_10_atbats.copy()
+                            
+                            # Format columns for display
+                            if 'pitch_type' in display_atbats.columns:
+                                display_atbats['Pitch Type'] = display_atbats['pitch_type'].apply(get_pitch_type_name)
+                            
+                            if 'launch_speed' in display_atbats.columns:
+                                display_atbats['Exit Velo'] = display_atbats['launch_speed'].apply(lambda x: f"**{x:.1f}**" if x > 100 else f"{x:.1f}")
+                            
+                            if 'launch_angle' in display_atbats.columns:
+                                display_atbats['Launch Angle'] = display_atbats['launch_angle'].apply(lambda x: f"{x:.1f}°")
+                            
+                            if 'events' in display_atbats.columns:
+                                display_atbats['Result'] = display_atbats['events'].apply(lambda x: x.replace('_', ' ').title())
+                            
+                            if 'hit_distance_sc' in display_atbats.columns:
+                                display_atbats['Distance'] = display_atbats['hit_distance_sc'].apply(lambda x: f"{int(x)} ft" if pd.notna(x) else "N/A")
+                            
+                            if 'game_date' in display_atbats.columns:
+                                display_atbats['Date'] = pd.to_datetime(display_atbats['game_date']).dt.strftime('%m/%d')
+                            
+                            if 'p_throws' in display_atbats.columns:
+                                display_atbats['vs'] = display_atbats['p_throws'].apply(lambda x: f"{x}HP")
+                            
+                            # Select columns for display
+                            display_columns = []
+                            column_mapping = {
+                                'Date': 'Date',
+                                'Pitch Type': 'Pitch Type', 
+                                'Exit Velo': 'Exit Velo (mph)',
+                                'Launch Angle': 'Launch Angle',
+                                'Distance': 'Distance',
+                                'Result': 'Result',
+                                'vs': 'vs'
+                            }
+                            
+                            for col, display_name in column_mapping.items():
+                                if col in display_atbats.columns:
+                                    display_columns.append(col)
+                            
+                            final_display = display_atbats[display_columns].copy()
+                            final_display.columns = [column_mapping.get(col, col) for col in display_columns]
+                            
+                            st.dataframe(
+                                final_display,
+                                width='stretch',
+                                hide_index=True
+                            )
+                            
+                            # Summary stats for the last 10
+                            if 'launch_speed' in last_10_atbats.columns:
+                                avg_exit_velo = last_10_atbats['launch_speed'].mean()
+                                max_exit_velo = last_10_atbats['launch_speed'].max()
+                                hard_hits = (last_10_atbats['launch_speed'] >= 95).sum()
+                                
+                                col1, col2, col3 = st.columns(3)
+                                with col1:
+                                    st.metric("Avg Exit Velo", f"{avg_exit_velo:.1f} mph")
+                                with col2:
+                                    st.metric("Max Exit Velo", f"{max_exit_velo:.1f} mph") 
+                                with col3:
+                                    st.metric("Hard Hits", f"{hard_hits}/{len(last_10_atbats)}")
+                        else:
+                            st.info("No recent at-bats with exit velocity data found for this analysis")
+                    else:
+                        st.info("No data available for last 10 at-bats analysis")
             
             elif analysis_type == "Batter vs All Pitchers":
                 # Batter analysis against all pitchers
