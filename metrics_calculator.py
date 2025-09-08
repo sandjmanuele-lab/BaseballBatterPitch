@@ -206,6 +206,81 @@ class MetricsCalculator:
         
         return pd.DataFrame(results)
     
+    def calculate_pitcher_defensive_metrics_by_handedness(self, data):
+        """
+        Calculate pitcher's defensive metrics split by batter handedness
+        Returns metrics for both LHB and RHB
+        """
+        if data is None or data.empty:
+            return {}
+        
+        results = {}
+        
+        # Check if handedness data is available
+        if 'stand' not in data.columns:
+            return {}
+        
+        # Split by batter handedness
+        for handedness in ['L', 'R']:
+            handedness_data = data[data['stand'] == handedness]
+            
+            if handedness_data.empty:
+                continue
+            
+            # Get contact data (where launch_speed is available)
+            contact_data = handedness_data[handedness_data['launch_speed'].notna() & (handedness_data['launch_speed'] > 0)]
+            
+            # Calculate metrics
+            metrics = {}
+            
+            # Barrel rate
+            if len(contact_data) > 0:
+                metrics['barrel_rate'] = len(contact_data[contact_data['barrel'] == True]) / len(contact_data)
+            else:
+                metrics['barrel_rate'] = 0
+            
+            # Average exit velocity
+            if len(contact_data) > 0:
+                metrics['avg_exit_velo'] = contact_data['launch_speed'].mean()
+            else:
+                metrics['avg_exit_velo'] = 0
+            
+            # Hard hit rate
+            if len(contact_data) > 0:
+                metrics['hard_hit_rate'] = len(contact_data[contact_data['hard_hit'] == True]) / len(contact_data)
+            else:
+                metrics['hard_hit_rate'] = 0
+            
+            # Home runs and innings for HR/9 calculation
+            home_runs = len(handedness_data[handedness_data['events'] == 'home_run'])
+            total_pitches = len(handedness_data)
+            # Estimate innings pitched (roughly 15-17 pitches per inning)
+            estimated_innings = total_pitches / 16.0 if total_pitches > 0 else 0
+            metrics['hr_per_9'] = (home_runs / estimated_innings) * 9 if estimated_innings > 0 else 0
+            
+            # Flyball data (launch_angle >= 25 degrees typically considered flyball)
+            if len(contact_data) > 0:
+                flyballs = contact_data[contact_data['launch_angle'] >= 25] if 'launch_angle' in contact_data.columns else pd.DataFrame()
+                metrics['flyball_rate'] = len(flyballs) / len(contact_data) if len(contact_data) > 0 else 0
+                
+                # HR/FB rate (home runs per flyball)
+                flyball_hrs = 0
+                if not flyballs.empty:
+                    flyball_hrs = len(flyballs[flyballs['events'] == 'home_run'])
+                metrics['hr_per_fb'] = flyball_hrs / len(flyballs) if len(flyballs) > 0 else 0
+            else:
+                metrics['flyball_rate'] = 0
+                metrics['hr_per_fb'] = 0
+            
+            # Add sample sizes for context
+            metrics['total_pitches'] = total_pitches
+            metrics['contact_events'] = len(contact_data)
+            
+            handedness_key = 'LHB' if handedness == 'L' else 'RHB'
+            results[handedness_key] = metrics
+        
+        return results
+
     def calculate_detailed_pitch_analysis(self, data):
         """
         Calculate detailed pitch analysis for pitchers
