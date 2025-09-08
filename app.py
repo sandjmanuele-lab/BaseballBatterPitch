@@ -40,30 +40,21 @@ st.markdown("Analyze detailed matchup data with pitch mix and advanced offensive
 st.sidebar.header("Search Parameters")
 
 # Date range selection
-st.sidebar.subheader("Season/Date Range")
+st.sidebar.subheader("Season")
 current_year = datetime.now().year
 season_option = st.sidebar.selectbox(
-    "Select Season or Custom Range",
-    ["2024 Season", "2023 Season", "2022 Season", "Custom Date Range"]
+    "Select Season",
+    ["Current Season (2024)", "Last Season (2023)"],
+    index=0  # Default to current season
 )
 
-if season_option == "Custom Date Range":
-    start_date = st.sidebar.date_input(
-        "Start Date",
-        value=date(current_year, 3, 28),
-        min_value=date(2008, 1, 1),
-        max_value=date.today()
-    )
-    end_date = st.sidebar.date_input(
-        "End Date",
-        value=date.today(),
-        min_value=date(2008, 1, 1),
-        max_value=date.today()
-    )
-else:
-    year = int(season_option.split()[0])
-    start_date = date(year, 3, 28)
-    end_date = date(year, 10, 31) if year < current_year else date.today()
+# Set dates based on season selection
+if "2024" in season_option:
+    start_date = date(2024, 3, 28)
+    end_date = date.today()
+else:  # 2023 season
+    start_date = date(2023, 3, 30)
+    end_date = date(2023, 10, 31)
 
 # Player search
 st.sidebar.subheader("Player Selection")
