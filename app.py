@@ -888,52 +888,64 @@ if search_clicked:
                 
                 st.info(f"📊 **Focus Analysis**: How {team_name} batters perform against {', '.join([get_pitch_type_name(pt) for pt in top_pitches])}")
                 
-                # Analyze each batter on the team using actual head-to-head matchup data
+                # Analyze each batter on the team vs pitcher's specific pitch arsenal (from all opposing pitchers)
                 team_results = []
                 
-                with st.spinner("Analyzing team batters vs specific pitcher..."):
+                # Get all pitch types that this pitcher throws
+                pitcher_pitch_types = pitcher_mix['pitch_type'].tolist()
+                
+                with st.spinner(f"Analyzing team batters vs {pitcher_info['name']}'s pitch arsenal from all opposing pitchers..."):
                     for player in team_roster:
                         batter_id = player['id']
                         batter_name = player['name']
                         position = player['position']
                         
                         try:
-                            # Get actual head-to-head matchup data (same as individual batter vs pitcher analysis)
-                            batter_vs_pitches, actual_pitcher_mix, actual_pitcher_handedness = data_loader.get_batter_vs_pitch_mix(
-                                batter_id, pitcher_info['id'], start_date, end_date
-                            )
+                            # Get batter's overall data from the season (vs all pitchers)
+                            batter_data = data_loader.get_batter_data(batter_id, start_date, end_date)
                             
-                            if batter_vs_pitches is not None and len(batter_vs_pitches) >= 5:  # Minimum sample size
-                                # Calculate overall metrics against this specific pitcher
-                                overall_metrics = metrics_calc.calculate_batter_metrics(batter_vs_pitches)
+                            if batter_data is not None and not batter_data.empty:
+                                # Filter to only include the pitch types that the selected pitcher throws
+                                filtered_data = batter_data[batter_data['pitch_type'].isin(pitcher_pitch_types)]
                                 
-                                # Calculate performance by pitch type (actual matchup data)
-                                pitch_performance = metrics_calc.calculate_performance_by_pitch_type(batter_vs_pitches)
+                                # Also filter by pitcher handedness if available
+                                if pitcher_handedness and 'p_throws' in filtered_data.columns:
+                                    filtered_data = filtered_data[filtered_data['p_throws'] == pitcher_handedness]
                                 
-                                # Store results similar to individual batter vs pitcher analysis
-                                team_results.append({
-                                    'Player': batter_name,
-                                    'Position': position,
-                                    'Pitches': len(batter_vs_pitches),
-                                    'AVG': overall_metrics['avg'],
-                                    'SLG': overall_metrics['slg'],
-                                    'ISO': overall_metrics['iso'],
-                                    'OBP': overall_metrics['obp'],
-                                    'OPS': overall_metrics['slg'] + overall_metrics['obp'],
-                                    'Barrel Rate': overall_metrics['barrel_rate'],
-                                    'HR': int(overall_metrics['home_runs']),
-                                    'Hard Hit Rate': overall_metrics['hard_hit_rate'],
-                                    'Avg Exit Velo': overall_metrics['avg_exit_velo'],
-                                    'pitch_performance': pitch_performance  # Store for detailed breakdown
-                                })
+                                if len(filtered_data) >= 10:  # Minimum sample size (more lenient since we're using all pitchers)
+                                    # Calculate overall metrics against this pitcher's pitch arsenal
+                                    overall_metrics = metrics_calc.calculate_batter_metrics(filtered_data)
+                                    
+                                    # Calculate performance by specific pitch type
+                                    pitch_performance = metrics_calc.calculate_performance_by_pitch_type(filtered_data)
+                                    
+                                    # Filter pitch performance to only include the pitcher's arsenal
+                                    pitch_performance = pitch_performance[pitch_performance['pitch_type'].isin(pitcher_pitch_types)]
+                                    
+                                    # Store results with expanded sample size
+                                    team_results.append({
+                                        'Player': batter_name,
+                                        'Position': position,
+                                        'Pitches': len(filtered_data),
+                                        'AVG': overall_metrics['avg'],
+                                        'SLG': overall_metrics['slg'],
+                                        'ISO': overall_metrics['iso'],
+                                        'OBP': overall_metrics['obp'],
+                                        'OPS': overall_metrics['slg'] + overall_metrics['obp'],
+                                        'Barrel Rate': overall_metrics['barrel_rate'],
+                                        'HR': int(overall_metrics['home_runs']),
+                                        'Hard Hit Rate': overall_metrics['hard_hit_rate'],
+                                        'Avg Exit Velo': overall_metrics['avg_exit_velo'],
+                                        'pitch_performance': pitch_performance  # Store for detailed breakdown
+                                    })
                         except Exception as e:
-                            # Skip players with errors (likely no data or insufficient matchups)
+                            # Skip players with errors (likely no data)
                             continue
                 
-                # Display results similar to individual batter vs pitcher analysis
+                # Display results with expanded pitch arsenal analysis
                 if team_results:
-                    st.subheader(f"⚡ {team_name} Head-to-Head vs {pitcher_info['name']}")
-                    st.info("Showing actual matchup data between each team batter and this specific pitcher")
+                    st.subheader(f"⚡ {team_name} vs {pitcher_info['name']}'s Pitch Arsenal")
+                    st.info(f"Showing how each {team_name} batter performs vs {pitcher_info['name']}'s pitch types from ALL opposing pitchers (expanded sample size)")
                     
                     # Prepare main summary table (excluding pitch_performance column for display)
                     team_df = pd.DataFrame(team_results)
@@ -962,7 +974,7 @@ if search_clicked:
                     players_with_pitch_data = [result for result in team_results if not result['pitch_performance'].empty]
                     
                     if players_with_pitch_data:
-                        st.subheader(f"🎯 Detailed Matchup Breakdown by Pitch Type")
+                        st.subheader(f"🎯 Performance vs {pitcher_info['name']}'s Pitch Arsenal by Type")
                         
                         # Create expandable sections for each player
                         for result in players_with_pitch_data:
@@ -971,7 +983,7 @@ if search_clicked:
                             
                             # Only show if they faced multiple pitch types or significant data
                             if len(pitch_performance) > 1 or pitch_performance['pitches'].sum() >= 10:
-                                with st.expander(f"📊 {player_name} vs {pitcher_info['name']} - Pitch Breakdown"):
+                                with st.expander(f"📊 {player_name} vs {pitcher_info['name']}'s Arsenal - Pitch Breakdown"):
                                     # Format pitch performance similar to individual analysis
                                     display_pitch_df = pitch_performance[['pitch_type', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
                                     display_pitch_df['pitch_type'] = display_pitch_df['pitch_type'].apply(get_pitch_type_name)
@@ -1010,12 +1022,16 @@ if search_clicked:
                                         hide_index=True
                                     )
                     
-                    st.caption(f"📈 **Head-to-Head Analysis**: {len(team_results)} batters with actual matchup data vs {pitcher_info['name']} (minimum 5 pitches)")
+                    st.caption(f"📈 **Pitch Arsenal Analysis**: {len(team_results)} batters vs {pitcher_info['name']}'s pitch types from all opposing pitchers (minimum 10 pitches)")
                     st.caption("**Bold formatting**: AVG >.300, SLG >.500, ISO >.268, OBP >.350, OPS >.850, Barrel Rate >12.5%, Hard Hit >40%, Exit Velo >90 mph")
+                    
+                    # Show analysis context
+                    total_pitches_analyzed = sum([result['Pitches'] for result in team_results])
+                    st.info(f"📊 **Analysis includes {total_pitches_analyzed:,} total pitches** from all opposing {pitcher_handedness or 'LHP/RHP'} pitchers throwing {', '.join([get_pitch_type_name(pt) for pt in pitcher_pitch_types])}")
                 else:
-                    st.warning(f"No {team_name} batters found with sufficient head-to-head data against {pitcher_info['name']}")
-                    st.info("This means there are no recorded matchups between this team's batters and this pitcher in the selected date range.")
-                    st.info("Try expanding the date range or selecting a different pitcher with more recent activity.")
+                    st.warning(f"No {team_name} batters found with sufficient data against {pitcher_info['name']}'s pitch arsenal")
+                    st.info(f"Looking for batters who have faced {', '.join([get_pitch_type_name(pt) for pt in pitcher_pitch_types])} from {pitcher_handedness or 'any handedness'} pitchers in the selected date range.")
+                    st.info("Try expanding the date range or selecting a different pitcher.")
 
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
