@@ -233,29 +233,12 @@ if search_clicked:
                             display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
                             display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
                             
-                            # Apply bold formatting for high-performance stats
-                            def format_cell(val, column):
-                                if column == 'ISO' and val > 0.268:
-                                    return f"**{val:.3f}**"
-                                elif column == 'Barrel Rate' and (val * 100) > 12.5:
-                                    return f"**{(val * 100):.1f}%**"
-                                elif column == 'HR' and val > 4:
-                                    return f"**{int(val)}**"
-                                elif column == 'Barrel Rate':
-                                    return f"{(val * 100):.1f}%"
-                                elif column == 'ISO':
-                                    return f"{val:.3f}"
-                                elif column == 'AVG':
-                                    return f"{val:.3f}"
-                                elif column == 'SLG':
-                                    return f"{val:.3f}"
-                                else:
-                                    return val
-                            
-                            # Format the dataframe
-                            for col in ['AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']:
-                                if col in display_df.columns:
-                                    display_df[col] = display_df[col].apply(lambda x: format_cell(x, col))
+                            # Format numeric columns with bold highlighting for exceptional stats
+                            display_df['AVG'] = display_df['AVG'].apply(lambda x: f"{x:.3f}")
+                            display_df['SLG'] = display_df['SLG'].apply(lambda x: f"{x:.3f}")
+                            display_df['ISO'] = display_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
+                            display_df['Barrel Rate'] = display_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
+                            display_df['HR'] = display_df['HR'].apply(lambda x: f"**{int(x)}**" if x > 4 else str(int(x)))
                             
                             st.dataframe(
                                 display_df,
@@ -407,29 +390,12 @@ if search_clicked:
                             display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
                             display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
                             
-                            # Apply bold formatting for high-performance stats
-                            def format_cell(val, column):
-                                if column == 'ISO' and val > 0.268:
-                                    return f"**{val:.3f}**"
-                                elif column == 'Barrel Rate' and (val * 100) > 12.5:
-                                    return f"**{(val * 100):.1f}%**"
-                                elif column == 'HR' and val > 4:
-                                    return f"**{int(val)}**"
-                                elif column == 'Barrel Rate':
-                                    return f"{(val * 100):.1f}%"
-                                elif column == 'ISO':
-                                    return f"{val:.3f}"
-                                elif column == 'AVG':
-                                    return f"{val:.3f}"
-                                elif column == 'SLG':
-                                    return f"{val:.3f}"
-                                else:
-                                    return val
-                            
-                            # Format the dataframe
-                            for col in ['AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']:
-                                if col in display_df.columns:
-                                    display_df[col] = display_df[col].apply(lambda x: format_cell(x, col))
+                            # Format numeric columns with bold highlighting for exceptional stats
+                            display_df['AVG'] = display_df['AVG'].apply(lambda x: f"{x:.3f}")
+                            display_df['SLG'] = display_df['SLG'].apply(lambda x: f"{x:.3f}")
+                            display_df['ISO'] = display_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
+                            display_df['Barrel Rate'] = display_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
+                            display_df['HR'] = display_df['HR'].apply(lambda x: f"**{int(x)}**" if x > 4 else str(int(x)))
                             
                             st.dataframe(
                                 display_df,
