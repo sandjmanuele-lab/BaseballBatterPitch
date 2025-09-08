@@ -363,6 +363,45 @@ class DataLoader:
             ]
 
     @st.cache_data(ttl=1800)  # Cache for 30 minutes
+    def get_pitcher_pitch_mix(_self, pitcher_id, start_date, end_date):
+        """
+        Get pitcher's overall pitch mix (without requiring batter ID)
+        Args:
+            pitcher_id: MLB player ID for pitcher
+            start_date: Start date for analysis
+            end_date: End date for analysis
+        Returns:
+            Tuple: (pitch_mix_dataframe, pitcher_handedness)
+        """
+        try:
+            start_str = start_date.strftime('%Y-%m-%d')
+            end_str = end_date.strftime('%Y-%m-%d')
+            
+            # Get pitcher's data
+            pitcher_data = pyb.statcast_pitcher(start_str, end_str, pitcher_id)
+            if pitcher_data is None or pitcher_data.empty:
+                return None, None
+            
+            # Clean the data
+            pitcher_data = _self._clean_statcast_data(pitcher_data)
+            
+            # Calculate pitch mix
+            pitch_mix = pitcher_data.groupby('pitch_type').size().reset_index(name='count')
+            pitch_mix['percentage'] = (pitch_mix['count'] / len(pitcher_data)) * 100
+            pitch_mix = pitch_mix.sort_values('percentage', ascending=False)
+            
+            # Get pitcher handedness
+            pitcher_handedness = None
+            if 'p_throws' in pitcher_data.columns:
+                pitcher_handedness = pitcher_data['p_throws'].iloc[0] if len(pitcher_data) > 0 else None
+            
+            return pitch_mix, pitcher_handedness
+            
+        except Exception as e:
+            st.error(f"Error loading pitcher pitch mix: {str(e)}")
+            return None, None
+
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes
     def get_pitcher_vs_batter_handedness(_self, pitcher_id, start_date, end_date):
         """
         Get pitcher's performance split by batter handedness (LHB vs RHB)

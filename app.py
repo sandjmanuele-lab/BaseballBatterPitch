@@ -841,8 +841,8 @@ if search_clicked:
                     st.stop()
                 
                 # Get pitcher's top pitches (>20% usage)
-                _, pitcher_mix, pitcher_handedness = data_loader.get_batter_vs_pitch_mix(
-                    None, pitcher_info['id'], start_date, end_date
+                pitcher_mix, pitcher_handedness = data_loader.get_pitcher_pitch_mix(
+                    pitcher_info['id'], start_date, end_date
                 )
                 
                 if pitcher_mix is None or pitcher_mix.empty:
