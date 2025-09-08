@@ -493,6 +493,171 @@ if search_clicked:
                     else:
                         st.info("No exit velocity data available for contact events")
             
+            elif analysis_type == "Team vs Pitcher":
+                if pitcher_info is None:
+                    st.error("Pitcher information not found")
+                    st.stop()
+                
+                st.header(f"🏟️ {team_abbreviation} vs {pitcher_info['name']}")
+                st.subheader(f"Date Range: {start_date} to {end_date}")
+                
+                # Load team vs pitcher data
+                team_data = data_loader.get_team_vs_pitcher_data(team_abbreviation, pitcher_info['id'], start_date, end_date)
+                
+                if team_data is None or len(team_data) == 0:
+                    st.warning(f"No data found for {team_abbreviation} vs {pitcher_info['name']} in the specified date range.")
+                else:
+                    # Overall team metrics vs this pitcher
+                    col1, col2, col3 = st.columns(3)
+                    
+                    with col1:
+                        st.subheader("⚾ Team Performance")
+                        team_metrics = metrics_calc.calculate_batting_metrics(team_data)
+                        
+                        st.metric("Team AVG", format_number(team_metrics['avg'], 3))
+                        st.metric("Team SLG", format_number(team_metrics['slg'], 3))
+                        st.metric("Team ISO", format_number(team_metrics['iso'], 3))
+                        st.metric("Team OPS", format_number(team_metrics['ops'], 3))
+                    
+                    with col2:
+                        st.subheader("📊 Contact Quality")
+                        st.metric("Barrel Rate", f"{team_metrics['barrel_rate']*100:.1f}%")
+                        st.metric("Hard Hit %", f"{team_metrics['hard_hit_rate']*100:.1f}%")
+                        st.metric("Home Runs", int(team_metrics['home_runs']))
+                        
+                        if 'avg_exit_velocity' in team_metrics:
+                            st.metric("Avg Exit Velo", f"{team_metrics['avg_exit_velocity']:.1f} mph")
+                    
+                    with col3:
+                        st.subheader("📈 Sample Size")
+                        st.metric("Total At-Bats", len(team_data[team_data['events'].notna()]))
+                        st.metric("Total Pitches", len(team_data))
+                        st.metric("Contact Events", len(team_data[team_data['launch_speed'].notna()]))
+                    
+                    # Individual player performance against this pitcher
+                    st.subheader(f"👥 Individual Batters vs {pitcher_info['name']}")
+                    
+                    # Get individual batter stats
+                    individual_stats = []
+                    for batter_id in team_data['batter'].unique():
+                        batter_data = team_data[team_data['batter'] == batter_id]
+                        if len(batter_data[batter_data['events'].notna()]) >= 3:  # Minimum 3 plate appearances
+                            batter_metrics = metrics_calc.calculate_batting_metrics(batter_data)
+                            
+                            # Get batter name
+                            batter_name = "Unknown"
+                            if not batter_data.empty and 'player_name' in batter_data.columns:
+                                batter_name = batter_data['player_name'].iloc[0]
+                            
+                            individual_stats.append({
+                                'Player': batter_name,
+                                'PA': len(batter_data[batter_data['events'].notna()]),
+                                'AVG': batter_metrics['avg'],
+                                'SLG': batter_metrics['slg'],
+                                'ISO': batter_metrics['iso'],
+                                'Barrel Rate': batter_metrics['barrel_rate'],
+                                'HR': int(batter_metrics['home_runs'])
+                            })
+                    
+                    if individual_stats:
+                        import pandas as pd
+                        individual_df = pd.DataFrame(individual_stats)
+                        individual_df = individual_df.sort_values('PA', ascending=False)
+                        
+                        # Format and highlight individual stats
+                        display_individual = individual_df.copy()
+                        display_individual['Barrel Rate'] = (display_individual['Barrel Rate'] * 100).round(1)
+                        
+                        # Apply highlighting to individual stats
+                        def highlight_individual_stats(row):
+                            styles = [''] * len(row)
+                            # ISO > 0.268
+                            if row['ISO'] > 0.268:
+                                styles[4] = 'background-color: lightgreen'
+                            # Barrel Rate > 12.5%
+                            if row['Barrel Rate'] > 12.5:
+                                styles[5] = 'background-color: lightgreen'
+                            # HR > 4
+                            if row['HR'] > 4:
+                                styles[6] = 'background-color: lightgreen'
+                            return styles
+                        
+                        # Format barrel rate back to string
+                        display_individual['Barrel Rate'] = display_individual['Barrel Rate'].astype(str) + '%'
+                        
+                        st.dataframe(
+                            display_individual.style.apply(highlight_individual_stats, axis=1),
+                            width='stretch',
+                            hide_index=True
+                        )
+                    else:
+                        st.info("No individual batters with sufficient plate appearances (minimum 3)")
+                    
+                    # Pitch type analysis for team
+                    st.subheader(f"⚾ {team_abbreviation} vs Pitch Types")
+                    pitch_performance = metrics_calc.calculate_performance_by_pitch_type(team_data, min_pitches)
+                    
+                    if not pitch_performance.empty:
+                        col1, col2 = st.columns(2)
+                        
+                        with col1:
+                            # Performance chart
+                            pitch_performance['pitch_name'] = pitch_performance['pitch_type'].apply(get_pitch_type_name)
+                            
+                            fig = make_subplots(
+                                rows=2, cols=2,
+                                subplot_titles=('Batting Average', 'Slugging %', 'ISO Power', 'Barrel Rate %'),
+                                specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                                       [{"secondary_y": False}, {"secondary_y": False}]]
+                            )
+                            
+                            for i, (metric, title) in enumerate([('avg', 'AVG'), ('slg', 'SLG'), ('iso', 'ISO'), ('barrel_rate', 'Barrel %')]):
+                                row = (i // 2) + 1
+                                col = (i % 2) + 1
+                                
+                                y_data = pitch_performance[metric] * 100 if metric == 'barrel_rate' else pitch_performance[metric]
+                                
+                                fig.add_trace(
+                                    go.Bar(x=pitch_performance['pitch_name'], y=y_data, name=title, showlegend=False),
+                                    row=row, col=col
+                                )
+                            
+                            fig.update_layout(height=600, showlegend=False)
+                            st.plotly_chart(fig, width='stretch')
+                        
+                        with col2:
+                            # Performance table with highlighting
+                            display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
+                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
+                            
+                            # Format barrel rate as percentage
+                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1)
+                            
+                            # Apply conditional formatting with green highlighting
+                            def highlight_excellent_stats_3(row):
+                                styles = [''] * len(row)
+                                # ISO > 0.268
+                                if row['ISO'] > 0.268:
+                                    styles[4] = 'background-color: lightgreen'
+                                # Barrel Rate > 12.5%
+                                if row['Barrel Rate'] > 12.5:
+                                    styles[5] = 'background-color: lightgreen'
+                                # HR > 4
+                                if row['HR'] > 4:
+                                    styles[6] = 'background-color: lightgreen'
+                                return styles
+                            
+                            # Format barrel rate back to string after highlighting check
+                            display_df['Barrel Rate'] = display_df['Barrel Rate'].astype(str) + '%'
+                            
+                            st.dataframe(
+                                display_df.style.apply(highlight_excellent_stats_3, axis=1),
+                                width='stretch',
+                                hide_index=True
+                            )
+                    else:
+                        st.info("No pitch types with sufficient sample size for analysis")
+            
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
                     st.error("Pitcher information not found")
