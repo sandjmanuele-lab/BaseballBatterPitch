@@ -568,36 +568,53 @@ if search_clicked:
                         
                         # Format and highlight individual stats
                         display_individual = individual_df.copy()
+                        
+                        # Convert barrel rate to percentage and format exit velocity
                         display_individual['Barrel Rate'] = (display_individual['Barrel Rate'] * 100).round(1)
                         display_individual['Avg EV'] = display_individual['Avg EV'].round(1)
                         
-                        # Apply highlighting to individual stats
+                        # Apply highlighting function that works with numeric data
                         def highlight_individual_stats(row):
                             styles = [''] * len(row)
-                            # ISO > 0.268
-                            if row['ISO'] > 0.268:
-                                styles[4] = 'background-color: lightgreen'
-                            # OPS > 0.900
-                            if row['OPS'] > 0.900:
-                                styles[5] = 'background-color: lightgreen'
-                            # Barrel Rate > 12.5%
-                            if row['Barrel Rate'] > 12.5:
-                                styles[6] = 'background-color: lightgreen'
-                            # HR > 0 (any home runs)
-                            if row['HR'] > 0:
-                                styles[7] = 'background-color: lightgreen'
-                            # Exit velocity > 100 mph
-                            if row['Avg EV'] > 100:
-                                styles[8] = 'background-color: lightgreen'
+                            try:
+                                # ISO > 0.268
+                                if row['ISO'] > 0.268:
+                                    styles[4] = 'background-color: lightgreen'
+                                # OPS > 0.900
+                                if row['OPS'] > 0.900:
+                                    styles[5] = 'background-color: lightgreen'
+                                # Barrel Rate > 12.5% (already converted to percentage)
+                                if row['Barrel Rate'] > 12.5:
+                                    styles[6] = 'background-color: lightgreen'
+                                # HR > 0 (any home runs)
+                                if row['HR'] > 0:
+                                    styles[7] = 'background-color: lightgreen'
+                                # Exit velocity > 100 mph
+                                if row['Avg EV'] > 100:
+                                    styles[8] = 'background-color: lightgreen'
+                            except:
+                                pass  # Skip highlighting if comparison fails
                             return styles
                         
-                        # Format barrel rate and exit velocity back to string
+                        # Format values for display after highlighting
                         display_individual['Barrel Rate'] = display_individual['Barrel Rate'].astype(str) + '%'
                         display_individual.loc[display_individual['Avg EV'] == 0, 'Avg EV'] = '-'
                         display_individual.loc[display_individual['Avg EV'] != '-', 'Avg EV'] = display_individual.loc[display_individual['Avg EV'] != '-', 'Avg EV'].astype(str)
                         
+                        # Create a separate numeric copy for highlighting
+                        numeric_df = individual_df.copy()
+                        numeric_df['Barrel Rate'] = (numeric_df['Barrel Rate'] * 100).round(1)
+                        numeric_df['Avg EV'] = numeric_df['Avg EV'].round(1)
+                        
+                        # Apply styling to the numeric version but display the formatted version
+                        styled_display = numeric_df.style.apply(highlight_individual_stats, axis=1)
+                        styled_display = styled_display.format({
+                            'Barrel Rate': lambda x: f"{x:.1f}%",
+                            'Avg EV': lambda x: '-' if x == 0 else f"{x:.1f}"
+                        })
+                        
                         st.dataframe(
-                            display_individual.style.apply(highlight_individual_stats, axis=1),
+                            styled_display,
                             width='stretch',
                             hide_index=True
                         )
