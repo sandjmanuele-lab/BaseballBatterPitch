@@ -1277,16 +1277,15 @@ if search_clicked:
                     st.error("Could not load team roster")
                     st.stop()
                 
-                # Get pitcher handedness for filtering
-                pitcher_handedness = data_loader.get_pitcher_handedness(pitcher_info['id'])
-                if pitcher_handedness:
-                    handedness_text = "Left-handed" if pitcher_handedness == 'L' else "Right-handed"
-                    st.info(f"🥎 Analyzing vs {handedness_text} pitcher: {pitcher_info['name']}")
-                
                 # Get pitcher's pitch mix first
                 pitcher_mix, pitcher_handedness = data_loader.get_pitcher_pitch_mix(
                     pitcher_info['id'], start_date, end_date
                 )
+                
+                # Display pitcher handedness info
+                if pitcher_handedness:
+                    handedness_text = "Left-handed" if pitcher_handedness == 'L' else "Right-handed"
+                    st.info(f"🥎 Pitcher Profile: {pitcher_info['name']} ({handedness_text})")
                 
                 if pitcher_mix is None or pitcher_mix.empty:
                     st.error("Could not load pitcher's pitch mix data")
@@ -1298,7 +1297,9 @@ if search_clicked:
                     st.warning("No pitches found with >10% usage. Using all pitcher's pitches.")
                     significant_pitches = pitcher_mix['pitch_type'].tolist()
                 
-                st.info(f"🎯 Analyzing roster performance vs {pitcher_info['name']}'s pitch types: {', '.join([get_pitch_type_name(pt) for pt in significant_pitches])}")
+                pitch_type_names = [get_pitch_type_name(pt) for pt in significant_pitches]
+                handedness_note = f" from {pitcher_handedness}H pitchers" if pitcher_handedness else ""
+                st.info(f"🎯 Analyzing each batter vs {pitcher_info['name']}'s pitch arsenal: {', '.join(pitch_type_names)}{handedness_note}")
                 
                 # Analyze each batter vs the pitcher's pitch types (from all opposing pitchers)
                 roster_results = []
@@ -1313,10 +1314,10 @@ if search_clicked:
                             batter_data = data_loader.get_batter_data(player_id, start_date, end_date)
                             
                             if batter_data is not None and not batter_data.empty:
-                                # Filter to significant pitch types and pitcher handedness
+                                # Filter to significant pitch types only
                                 filtered_data = batter_data[batter_data['pitch_type'].isin(significant_pitches)]
                                 
-                                # Also filter by pitcher handedness if available
+                                # Also filter by pitcher handedness to match the selected pitcher's throwing style
                                 if pitcher_handedness and 'p_throws' in filtered_data.columns:
                                     filtered_data = filtered_data[filtered_data['p_throws'] == pitcher_handedness]
                                 
@@ -1368,7 +1369,7 @@ if search_clicked:
                             continue
                 
                 if roster_results:
-                    st.subheader(f"📈 Individual Batter Performance vs {pitcher_info['name']}")
+                    st.subheader(f"📈 Roster Performance vs {pitcher_info['name']}'s Pitch Types")
                     
                     # Convert to DataFrame for display
                     results_df = pd.DataFrame(roster_results)
