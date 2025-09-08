@@ -501,6 +501,27 @@ if search_clicked:
                 st.header(f"🏟️ {team_abbreviation} vs {pitcher_info['name']}")
                 st.subheader(f"Date Range: {start_date} to {end_date}")
                 
+                # Load pitcher data to show pitch mix
+                pitcher_data = data_loader.get_pitcher_data(pitcher_info['id'], start_date, end_date)
+                
+                # Show pitcher's arsenal
+                if pitcher_data is not None and len(pitcher_data) > 0:
+                    st.subheader(f"🎯 {pitcher_info['name']}'s Pitch Arsenal")
+                    pitch_mix = metrics_calc.calculate_pitch_mix(pitcher_data)
+                    
+                    if not pitch_mix.empty:
+                        col1, col2, col3, col4 = st.columns(4)
+                        cols = [col1, col2, col3, col4]
+                        
+                        for i, (_, row) in enumerate(pitch_mix.iterrows()):
+                            with cols[i % 4]:
+                                st.metric(
+                                    get_pitch_type_name(row['pitch_type']),
+                                    f"{row['percentage']:.1f}%"
+                                )
+                    else:
+                        st.info("No pitch mix data available for this pitcher")
+                
                 # Load team vs pitcher data
                 team_data = data_loader.get_team_vs_pitcher_data(team_abbreviation, pitcher_info['id'], start_date, end_date)
                 
