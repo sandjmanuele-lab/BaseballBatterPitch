@@ -1,0 +1,219 @@
+import pandas as pd
+import numpy as np
+from datetime import datetime, date
+import streamlit as st
+import os
+
+try:
+    import pybaseball as pyb
+    pyb.cache.enable()
+except ImportError:
+    st.error("pybaseball library not found. Please install it to use this application.")
+    st.stop()
+
+try:
+    import statsapi as mlb
+except ImportError:
+    st.error("MLB-StatsAPI library not found. Please install it to use this application.")
+    st.stop()
+
+class DataLoader:
+    """
+    Handles loading and caching of MLB data from Baseball Savant and MLB Stats API
+    """
+    
+    def __init__(self):
+        self.player_cache = {}
+        self.data_cache = {}
+    
+    @st.cache_data(ttl=3600)  # Cache for 1 hour
+    def lookup_player(_self, name_input):
+        """
+        Look up player ID and basic information
+        Args:
+            name_input: String in format "Last, First" or "First Last"
+        Returns:
+            Dict with player info or None if not found
+        """
+        try:
+            # Parse name input
+            if ',' in name_input:
+                last_name, first_name = [n.strip() for n in name_input.split(',')]
+            else:
+                parts = name_input.strip().split()
+                if len(parts) >= 2:
+                    first_name = parts[0]
+                    last_name = ' '.join(parts[1:])
+                else:
+                    raise ValueError("Invalid name format")
+            
+            # Try pybaseball lookup first
+            try:
+                players = pyb.playerid_lookup(last_name, first_name)
+                if not players.empty:
+                    # Get most recent player (highest mlb_played_last)
+                    active_players = players.dropna(subset=['key_mlbam'])
+                    if not active_players.empty:
+                        most_recent = active_players.loc[active_players['mlb_played_last'].idxmax()]
+                        return {
+                            'id': int(most_recent['key_mlbam']),
+                            'name': f"{most_recent['name_first']} {most_recent['name_last']}",
+                            'birth_year': most_recent.get('birth_year', ''),
+                            'mlb_debut': most_recent.get('mlb_played_first', ''),
+                            'last_year': most_recent.get('mlb_played_last', '')
+                        }
+            except Exception as e:
+                st.warning(f"pybaseball lookup failed: {str(e)}")
+            
+            # Fallback to MLB Stats API
+            try:
+                search_results = mlb.lookup_player(f"{first_name} {last_name}")
+                if search_results:
+                    player = search_results[0]  # Take first result
+                    return {
+                        'id': player['id'],
+                        'name': player['fullName'],
+                        'birth_year': player.get('birthDate', '')[:4] if player.get('birthDate') else '',
+                        'mlb_debut': '',
+                        'last_year': ''
+                    }
+            except Exception as e:
+                st.warning(f"MLB Stats API lookup failed: {str(e)}")
+            
+            return None
+            
+        except Exception as e:
+            st.error(f"Error looking up player '{name_input}': {str(e)}")
+            return None
+    
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes
+    def get_batter_data(_self, player_id, start_date, end_date):
+        """
+        Get all batting data for a player in date range
+        """
+        try:
+            start_str = start_date.strftime('%Y-%m-%d')
+            end_str = end_date.strftime('%Y-%m-%d')
+            
+            data = pyb.statcast_batter(start_str, end_str, player_id)
+            
+            if data is None or data.empty:
+                return None
+            
+            # Clean and process data
+            data = _self._clean_statcast_data(data)
+            return data
+            
+        except Exception as e:
+            st.error(f"Error loading batter data: {str(e)}")
+            return None
+    
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes
+    def get_pitcher_data(_self, player_id, start_date, end_date):
+        """
+        Get all pitching data for a player in date range
+        """
+        try:
+            start_str = start_date.strftime('%Y-%m-%d')
+            end_str = end_date.strftime('%Y-%m-%d')
+            
+            data = pyb.statcast_pitcher(start_str, end_str, player_id)
+            
+            if data is None or data.empty:
+                return None
+            
+            # Clean and process data
+            data = _self._clean_statcast_data(data)
+            return data
+            
+        except Exception as e:
+            st.error(f"Error loading pitcher data: {str(e)}")
+            return None
+    
+    @st.cache_data(ttl=1800)  # Cache for 30 minutes
+    def get_batter_pitcher_matchup(_self, batter_id, pitcher_id, start_date, end_date):
+        """
+        Get specific batter vs pitcher matchup data
+        """
+        try:
+            start_str = start_date.strftime('%Y-%m-%d')
+            end_str = end_date.strftime('%Y-%m-%d')
+            
+            # Get batter data and filter for specific pitcher
+            batter_data = pyb.statcast_batter(start_str, end_str, batter_id)
+            
+            if batter_data is None or batter_data.empty:
+                return None
+            
+            # Filter for specific pitcher
+            matchup_data = batter_data[batter_data['pitcher'] == pitcher_id].copy()
+            
+            if matchup_data.empty:
+                return None
+            
+            # Clean and process data
+            matchup_data = _self._clean_statcast_data(matchup_data)
+            return matchup_data
+            
+        except Exception as e:
+            st.error(f"Error loading matchup data: {str(e)}")
+            return None
+    
+    def _clean_statcast_data(self, data):
+        """
+        Clean and standardize Statcast data
+        """
+        if data is None or data.empty:
+            return data
+        
+        # Convert data types
+        numeric_columns = [
+            'release_speed', 'release_spin', 'launch_speed', 'launch_angle',
+            'hit_distance_sc', 'pfx_x', 'pfx_z', 'plate_x', 'plate_z'
+        ]
+        
+        for col in numeric_columns:
+            if col in data.columns:
+                data[col] = pd.to_numeric(data[col], errors='coerce')
+        
+        # Create plate appearance indicator
+        data['plate_appearance'] = data['events'].notna() | data['description'].isin([
+            'hit_by_pitch', 'walk', 'intentional_walk'
+        ])
+        
+        # Create at-bat indicator (excludes walks, HBP, sac flies, etc.)
+        data['at_bat'] = data['events'].isin([
+            'single', 'double', 'triple', 'home_run', 'field_out', 'grounded_into_double_play',
+            'fielders_choice', 'force_out', 'strikeout', 'strikeout_double_play', 'field_error'
+        ])
+        
+        # Create hit indicator
+        data['hit'] = data['events'].isin(['single', 'double', 'triple', 'home_run'])
+        
+        # Calculate barrel indicator (exit velocity >= 98 mph and optimal launch angle)
+        if 'launch_speed' in data.columns and 'launch_angle' in data.columns:
+            data['barrel'] = (
+                (data['launch_speed'] >= 98) & 
+                (data['launch_angle'] >= 26) & 
+                (data['launch_angle'] <= 30)
+            ) | (
+                (data['launch_speed'] >= 98) & 
+                (data['launch_angle'] >= 8) & 
+                (data['launch_angle'] <= 50) &
+                (data['launch_speed'] + data['launch_angle'] >= 124) &
+                (data['launch_speed'] - data['launch_angle'] >= 68)
+            )
+        else:
+            data['barrel'] = False
+        
+        # Calculate hard hit (exit velocity >= 95 mph)
+        if 'launch_speed' in data.columns:
+            data['hard_hit'] = data['launch_speed'] >= 95
+        else:
+            data['hard_hit'] = False
+        
+        # Clean pitch types
+        if 'pitch_type' in data.columns:
+            data['pitch_type'] = data['pitch_type'].fillna('UN')
+        
+        return data
