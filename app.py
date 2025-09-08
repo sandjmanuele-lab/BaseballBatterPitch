@@ -138,6 +138,9 @@ if search_clicked:
             # Load and analyze data based on analysis type
             if analysis_type == "Batter vs Specific Pitcher":
                 # Specific matchup analysis
+                if batter_info is None or pitcher_info is None:
+                    st.error("Player information not found")
+                    st.stop()
                 st.header(f"📊 {batter_info['name']} vs {pitcher_info['name']}")
                 st.subheader(f"Date Range: {start_date} to {end_date}")
                 
@@ -207,6 +210,9 @@ if search_clicked:
             
             elif analysis_type == "Batter vs All Pitchers":
                 # Batter analysis against all pitchers
+                if batter_info is None:
+                    st.error("Batter information not found")
+                    st.stop()
                 st.header(f"📊 {batter_info['name']} - Season Analysis")
                 st.subheader(f"Date Range: {start_date} to {end_date}")
                 
@@ -292,6 +298,9 @@ if search_clicked:
                             )
             
             else:  # Pitcher vs All Batters
+                if pitcher_info is None:
+                    st.error("Pitcher information not found")
+                    st.stop()
                 st.header(f"📊 {pitcher_info['name']} - Pitching Analysis")
                 st.subheader(f"Date Range: {start_date} to {end_date}")
                 
