@@ -809,6 +809,118 @@ if search_clicked:
                     else:
                         st.info("No exit velocity data available for contact events")
             
+            elif analysis_type == "Team vs Specific Pitcher":
+                # Team vs Pitcher analysis
+                if pitcher_info is None or team_name is None:
+                    if pitcher_info is None:
+                        st.error("Pitcher information not found")
+                    if team_name is None:
+                        st.error("Please select a team")
+                    st.stop()
+                
+                st.header(f"📊 {team_name} vs {pitcher_info['name']}")
+                st.subheader(f"Date Range: {start_date} to {end_date}")
+                st.info("Analysis shows how each team batter performs against the pitcher's most frequently used pitches (>20% usage)")
+                
+                # Get team roster
+                team_roster = data_loader.get_team_roster(team_name)
+                if not team_roster:
+                    st.error("Could not load team roster")
+                    st.stop()
+                
+                # Get pitcher's top pitches (>20% usage)
+                _, pitcher_mix, pitcher_handedness = data_loader.get_batter_vs_pitch_mix(
+                    None, pitcher_info['id'], start_date, end_date
+                )
+                
+                if pitcher_mix is None or pitcher_mix.empty:
+                    st.error("Could not load pitcher's pitch mix data")
+                    st.stop()
+                
+                top_pitches = pitcher_mix[pitcher_mix['percentage'] > 20]['pitch_type'].tolist()
+                if not top_pitches:
+                    st.warning("No pitches found with >20% usage. Using all pitcher's pitches.")
+                    top_pitches = pitcher_mix['pitch_type'].tolist()
+                
+                st.info(f"Analyzing vs {pitcher_info['name']}'s top pitches: {', '.join([get_pitch_type_name(pt) for pt in top_pitches])}")
+                
+                # Analyze each batter on the team
+                team_results = []
+                
+                with st.spinner("Analyzing team batters..."):
+                    for player in team_roster:
+                        batter_id = player['id']
+                        batter_name = player['name']
+                        position = player['position']
+                        
+                        try:
+                            # Get batter data against pitcher's handedness
+                            batter_data = data_loader.get_batter_data(batter_id, start_date, end_date)
+                            
+                            if batter_data is not None and not batter_data.empty:
+                                # Filter for pitcher handedness and top pitch types
+                                filtered_data = batter_data[batter_data['pitch_type'].isin(top_pitches)]
+                                if pitcher_handedness and 'p_throws' in filtered_data.columns:
+                                    filtered_data = filtered_data[filtered_data['p_throws'] == pitcher_handedness]
+                                
+                                if len(filtered_data) >= 5:  # Minimum sample size
+                                    # Calculate metrics for top pitches only
+                                    metrics = metrics_calc.calculate_batter_metrics(filtered_data)
+                                    
+                                    # Calculate weighted averages for performance vs top pitches
+                                    pitch_performance = metrics_calc.calculate_performance_by_pitch_type(filtered_data)
+                                    if not pitch_performance.empty:
+                                        top_pitch_performance = pitch_performance[pitch_performance['pitch_type'].isin(top_pitches)]
+                                        
+                                        if not top_pitch_performance.empty:
+                                            total_pitches = top_pitch_performance['pitches'].sum()
+                                            weighted_avg = (top_pitch_performance['avg'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                                            weighted_slg = (top_pitch_performance['slg'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                                            weighted_iso = (top_pitch_performance['iso'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                                            weighted_barrel_rate = (top_pitch_performance['barrel_rate'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                                            total_hr = top_pitch_performance['home_runs'].sum()
+                                            
+                                            team_results.append({
+                                                'Player': batter_name,
+                                                'Position': position,
+                                                'Pitches': int(total_pitches),
+                                                'AVG': weighted_avg,
+                                                'SLG': weighted_slg,
+                                                'ISO': weighted_iso,
+                                                'Barrel Rate': weighted_barrel_rate,
+                                                'HR': int(total_hr)
+                                            })
+                        except Exception as e:
+                            # Skip players with errors (likely no data)
+                            continue
+                
+                # Display results
+                if team_results:
+                    st.subheader(f"⚡ {team_name} Performance vs {pitcher_info['name']}'s Top Pitches")
+                    
+                    team_df = pd.DataFrame(team_results)
+                    team_df = team_df.sort_values('AVG', ascending=False)
+                    
+                    # Format the display
+                    display_team_df = team_df.copy()
+                    display_team_df['AVG'] = display_team_df['AVG'].apply(lambda x: f"**{x:.3f}**" if x > 0.300 else f"{x:.3f}")
+                    display_team_df['SLG'] = display_team_df['SLG'].apply(lambda x: f"**{x:.3f}**" if x > 0.500 else f"{x:.3f}")
+                    display_team_df['ISO'] = display_team_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
+                    display_team_df['Barrel Rate'] = display_team_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
+                    display_team_df['HR'] = display_team_df['HR'].apply(lambda x: f"**{x}**" if x > 2 else str(x))
+                    
+                    st.dataframe(
+                        display_team_df,
+                        width='stretch',
+                        hide_index=True
+                    )
+                    
+                    st.caption(f"Showing {len(team_results)} batters with sufficient data (minimum 5 pitches)")
+                    st.caption("Bold indicates exceptional performance: AVG >.300, SLG >.500, ISO >.268, Barrel Rate >12.5%, HR >2")
+                else:
+                    st.warning("No batters found with sufficient data against this pitcher's top pitches")
+                    st.info("Try expanding the date range or selecting a different pitcher")
+
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
                     st.error("Pitcher information not found")
