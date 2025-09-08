@@ -117,12 +117,12 @@ pitcher_name = st.sidebar.text_input(
 # Analysis type
 analysis_type = st.sidebar.radio(
     "Analysis Type",
-    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher", "Team Batting Roster", "Daily Lineups"]
+    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher", "Team Batting Roster", "Team Batting Roster vs Starting Pitcher", "Daily Lineups"]
 )
 
 # Team search (for team analysis)
 team_name = None
-if analysis_type in ["Team vs Specific Pitcher", "Team Batting Roster"]:
+if analysis_type in ["Team vs Specific Pitcher", "Team Batting Roster", "Team Batting Roster vs Starting Pitcher"]:
     team_name = st.sidebar.selectbox(
         "Select Team",
         ["Arizona Diamondbacks", "Atlanta Braves", "Baltimore Orioles", "Boston Red Sox", 
@@ -189,6 +189,13 @@ if search_clicked:
     elif analysis_type == "Team Batting Roster":
         if not team_name:
             st.error("Please select a team")
+            st.stop()
+    elif analysis_type == "Team Batting Roster vs Starting Pitcher":
+        if not team_name:
+            st.error("Please select a team")
+            st.stop()
+        if not pitcher_name:
+            st.error("Please enter a pitcher name")
             st.stop()
     elif analysis_type == "Daily Lineups":
         # No validation needed for daily lineups
@@ -1248,6 +1255,150 @@ if search_clicked:
                     st.metric("Average Lineup Size", f"{avg_lineup_size:.1f}")
                 
                 st.caption("📅 **Data source**: rotowire.com daily lineups page - updated throughout the day")
+
+            elif analysis_type == "Team Batting Roster vs Starting Pitcher":
+                # Team Roster vs Starting Pitcher Analysis
+                if team_name is None or pitcher_info is None:
+                    if team_name is None:
+                        st.error("Please select a team")
+                    if pitcher_info is None:
+                        st.error("Pitcher information not found")
+                    st.stop()
+                
+                st.header(f"📊 {team_name} Roster vs {pitcher_info['name']}")
+                st.subheader(f"Date Range: {start_date} to {end_date}")
+                st.info("Individual batter performance analysis for each team member against the selected pitcher")
+                
+                # Get team roster
+                with st.spinner("Loading team roster..."):
+                    team_roster = data_loader.get_team_roster(team_name)
+                    
+                if not team_roster:
+                    st.error("Could not load team roster")
+                    st.stop()
+                
+                # Get pitcher handedness for filtering
+                pitcher_handedness = data_loader.get_pitcher_handedness(pitcher_info['id'])
+                if pitcher_handedness:
+                    handedness_text = "Left-handed" if pitcher_handedness == 'L' else "Right-handed"
+                    st.info(f"🥎 Analyzing vs {handedness_text} pitcher: {pitcher_info['name']}")
+                
+                # Analyze each batter vs the pitcher
+                roster_results = []
+                
+                with st.spinner("Analyzing each batter vs pitcher..."):
+                    for player in team_roster:
+                        player_name = player['name']
+                        player_id = player['id']
+                        
+                        try:
+                            # Get batter vs pitcher data 
+                            batter_vs_pitcher_data, _, _ = data_loader.get_batter_vs_pitch_mix(
+                                player_id, pitcher_info['id'], start_date, end_date
+                            )
+                            
+                            if batter_vs_pitcher_data is not None and len(batter_vs_pitcher_data) >= 10:
+                                # Calculate comprehensive stats
+                                total_pitches = len(batter_vs_pitcher_data)
+                                batting_metrics = metrics_calc.calculate_batting_metrics(batter_vs_pitcher_data)
+                                
+                                # Get advanced metrics
+                                avg_exit_velo = batter_vs_pitcher_data['launch_speed'].mean()
+                                avg_launch_angle = batter_vs_pitcher_data['launch_angle'].mean()
+                                barrel_rate = len(batter_vs_pitcher_data[
+                                    (batter_vs_pitcher_data['launch_speed'] >= 98) & 
+                                    (batter_vs_pitcher_data['launch_angle'] >= 26) & 
+                                    (batter_vs_pitcher_data['launch_angle'] <= 30)
+                                ]) / total_pitches if total_pitches > 0 else 0
+                                
+                                hard_hit_rate = len(batter_vs_pitcher_data[
+                                    batter_vs_pitcher_data['launch_speed'] >= 95
+                                ]) / total_pitches if total_pitches > 0 else 0
+                                
+                                roster_results.append({
+                                    'Player': player_name,
+                                    'Position': player.get('position', ''),
+                                    'AB': batting_metrics['at_bats'],
+                                    'H': batting_metrics['hits'],
+                                    'AVG': batting_metrics['avg'],
+                                    'OBP': batting_metrics['obp'],
+                                    'SLG': batting_metrics['slg'],
+                                    'OPS': batting_metrics['ops'],
+                                    'ISO': batting_metrics['iso'],
+                                    'HR': batting_metrics['home_runs'],
+                                    'RBI': batting_metrics['rbis'],
+                                    'K': batting_metrics['strikeouts'],
+                                    'BB': batting_metrics['walks'],
+                                    'Pitches': total_pitches,
+                                    'Exit Velo': avg_exit_velo,
+                                    'Launch Angle': avg_launch_angle,
+                                    'Barrel Rate': barrel_rate,
+                                    'Hard Hit Rate': hard_hit_rate
+                                })
+                        except Exception as e:
+                            # Skip players with no data or errors
+                            continue
+                
+                if roster_results:
+                    st.subheader(f"📈 Individual Batter Performance vs {pitcher_info['name']}")
+                    
+                    # Convert to DataFrame for display
+                    results_df = pd.DataFrame(roster_results)
+                    
+                    # Sort by OPS descending
+                    results_df = results_df.sort_values('OPS', ascending=False)
+                    
+                    # Format the display DataFrame for better readability
+                    display_df = results_df.copy()
+                    
+                    # Round numeric columns appropriately
+                    display_df['AVG'] = display_df['AVG'].round(3)
+                    display_df['OBP'] = display_df['OBP'].round(3)
+                    display_df['SLG'] = display_df['SLG'].round(3)
+                    display_df['OPS'] = display_df['OPS'].round(3)
+                    display_df['ISO'] = display_df['ISO'].round(3)
+                    display_df['Exit Velo'] = display_df['Exit Velo'].round(1)
+                    display_df['Launch Angle'] = display_df['Launch Angle'].round(1)
+                    display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1)
+                    display_df['Hard Hit Rate'] = (display_df['Hard Hit Rate'] * 100).round(1)
+                    
+                    # Add percentage signs to rate columns
+                    display_df['Barrel Rate'] = display_df['Barrel Rate'].astype(str) + '%'
+                    display_df['Hard Hit Rate'] = display_df['Hard Hit Rate'].astype(str) + '%'
+                    
+                    # Display the results table
+                    st.dataframe(
+                        display_df,
+                        width='stretch',
+                        hide_index=True
+                    )
+                    
+                    # Summary statistics
+                    st.subheader("📊 Team Summary vs Pitcher")
+                    col1, col2, col3, col4 = st.columns(4)
+                    
+                    with col1:
+                        total_players = len(results_df)
+                        st.metric("Players with Data", total_players)
+                    
+                    with col2:
+                        team_avg = results_df['AVG'].mean()
+                        st.metric("Team AVG", f"{team_avg:.3f}")
+                    
+                    with col3:
+                        team_ops = results_df['OPS'].mean()
+                        st.metric("Team OPS", f"{team_ops:.3f}")
+                    
+                    with col4:
+                        total_hrs = results_df['HR'].sum()
+                        st.metric("Total HRs", int(total_hrs))
+                    
+                    st.caption(f"📈 **Analysis includes {len(results_df)} players** with at least 10 pitches faced against {pitcher_info['name']}")
+                    st.caption("**Columns**: AB=At Bats, H=Hits, AVG=Batting Average, OBP=On-Base %, SLG=Slugging %, OPS=On-base Plus Slugging, ISO=Isolated Power, HR=Home Runs, RBI=Runs Batted In, K=Strikeouts, BB=Walks")
+                
+                else:
+                    st.warning(f"No {team_name} batters found with sufficient data (minimum 10 pitches) against {pitcher_info['name']}")
+                    st.info("Try expanding the date range or selecting a different pitcher with more matchup history.")
 
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:

@@ -34,6 +34,25 @@ class DataLoader:
         self.data_cache = {}
     
     @st.cache_data(ttl=3600)  # Cache for 1 hour  
+    def get_pitcher_handedness(_self, pitcher_id):
+        """
+        Get pitcher's handedness information
+        Args:
+            pitcher_id: MLB player ID
+        Returns:
+            String: 'L' for left-handed, 'R' for right-handed, or None if not found
+        """
+        try:
+            player_info = mlb.get('people', {'personIds': pitcher_id})
+            if player_info and 'people' in player_info and len(player_info['people']) > 0:
+                pitcher = player_info['people'][0]
+                if 'pitchHand' in pitcher and 'code' in pitcher['pitchHand']:
+                    return pitcher['pitchHand']['code']
+            return None
+        except Exception as e:
+            return None
+
+    @st.cache_data(ttl=3600)  # Cache for 1 hour  
     def get_batter_handedness(_self, batter_id):
         """
         Get batter's handedness information
