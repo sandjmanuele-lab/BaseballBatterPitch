@@ -99,20 +99,62 @@ else:  # 2024 season
     start_date = date(2024, 3, 28)
     end_date = date(2024, 10, 31)
 
+# Initialize search history in session state
+if 'batter_history' not in st.session_state:
+    st.session_state.batter_history = []
+if 'pitcher_history' not in st.session_state:
+    st.session_state.pitcher_history = []
+
 # Player search
 st.sidebar.subheader("Player Selection")
 
-# Batter search
-batter_name = st.sidebar.text_input(
-    "Batter Name (Last, First)",
-    placeholder="e.g., Trout, Mike"
+# Batter search with history
+batter_options = ["Enter new batter name..."] + st.session_state.batter_history
+batter_selection = st.sidebar.selectbox(
+    "Batter Name",
+    options=batter_options,
+    key="batter_select"
 )
 
-# Pitcher search
-pitcher_name = st.sidebar.text_input(
-    "Pitcher Name (Last, First)",
-    placeholder="e.g., Cole, Gerrit"
+if batter_selection == "Enter new batter name...":
+    batter_name = st.sidebar.text_input(
+        "Enter Batter (Last, First)",
+        placeholder="e.g., Trout, Mike",
+        key="batter_input"
+    )
+else:
+    batter_name = batter_selection
+    # Show the selected name in a disabled input for clarity
+    st.sidebar.text_input(
+        "Selected Batter",
+        value=batter_name,
+        disabled=True,
+        key="batter_display"
+    )
+
+# Pitcher search with history
+pitcher_options = ["Enter new pitcher name..."] + st.session_state.pitcher_history
+pitcher_selection = st.sidebar.selectbox(
+    "Pitcher Name", 
+    options=pitcher_options,
+    key="pitcher_select"
 )
+
+if pitcher_selection == "Enter new pitcher name...":
+    pitcher_name = st.sidebar.text_input(
+        "Enter Pitcher (Last, First)",
+        placeholder="e.g., Cole, Gerrit",
+        key="pitcher_input"
+    )
+else:
+    pitcher_name = pitcher_selection
+    # Show the selected name in a disabled input for clarity
+    st.sidebar.text_input(
+        "Selected Pitcher",
+        value=pitcher_name,
+        disabled=True,
+        key="pitcher_display"
+    )
 
 # Analysis type
 analysis_type = st.sidebar.radio(
@@ -157,6 +199,21 @@ if analysis_type not in ["Team Batting Roster", "Daily Lineups"]:
         value=25,
         step=5
     )
+
+# Clear history buttons (only show if there's history to clear)
+if st.session_state.batter_history or st.session_state.pitcher_history:
+    st.sidebar.subheader("Search History")
+    col1, col2 = st.sidebar.columns(2)
+    
+    with col1:
+        if st.button("Clear Batter History", key="clear_batter"):
+            st.session_state.batter_history = []
+            st.rerun()
+    
+    with col2:
+        if st.button("Clear Pitcher History", key="clear_pitcher"):
+            st.session_state.pitcher_history = []
+            st.rerun()
 
 # Search button
 search_clicked = st.sidebar.button("🔍 Analyze Matchup", type="primary")
@@ -217,12 +274,24 @@ if search_clicked:
                 if not batter_info:
                     st.error(f"Batter '{batter_name}' not found. Please check spelling and use format 'Last, First'")
                     st.stop()
+                else:
+                    # Add to search history if not already there
+                    if batter_name not in st.session_state.batter_history:
+                        st.session_state.batter_history.insert(0, batter_name)
+                        # Keep only the last 10 searches
+                        st.session_state.batter_history = st.session_state.batter_history[:10]
             
             if pitcher_name:
                 pitcher_info = data_loader.lookup_player(pitcher_name)
                 if not pitcher_info:
                     st.error(f"Pitcher '{pitcher_name}' not found. Please check spelling and use format 'Last, First'")
                     st.stop()
+                else:
+                    # Add to search history if not already there
+                    if pitcher_name not in st.session_state.pitcher_history:
+                        st.session_state.pitcher_history.insert(0, pitcher_name)
+                        # Keep only the last 10 searches
+                        st.session_state.pitcher_history = st.session_state.pitcher_history[:10]
             
             # Load and analyze data based on analysis type
             if analysis_type == "Batter vs Specific Pitcher":
