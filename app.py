@@ -44,17 +44,17 @@ st.sidebar.subheader("Season")
 current_year = datetime.now().year
 season_option = st.sidebar.selectbox(
     "Select Season",
-    ["Current Season (2024)", "Last Season (2023)"],
+    ["Current Season (2025)", "Last Season (2024)"],
     index=0  # Default to current season
 )
 
 # Set dates based on season selection
-if "2024" in season_option:
-    start_date = date(2024, 3, 28)
+if "2025" in season_option:
+    start_date = date(2025, 3, 27)  # 2025 MLB season start
     end_date = date.today()
-else:  # 2023 season
-    start_date = date(2023, 3, 30)
-    end_date = date(2023, 10, 31)
+else:  # 2024 season
+    start_date = date(2024, 3, 28)
+    end_date = date(2024, 10, 31)
 
 # Player search
 st.sidebar.subheader("Player Selection")
