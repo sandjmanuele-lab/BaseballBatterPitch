@@ -163,25 +163,39 @@ if search_clicked:
                 else:
                     st.info("This analysis shows how the batter performs against the types of pitches this pitcher typically throws.")
                 
+                # Initialize pitcher_handedness variable
+                pitcher_handedness = None
+                
                 # Load batter vs pitch mix data (with recent filter if specified)
                 if recent_atbats_filter:
                     batter_data_temp = data_loader.get_recent_batter_data(
                         batter_info['id'], start_date, end_date, recent_atbats_filter
                     )
                     # Get pitcher's pitch mix from full season data
-                    _, pitcher_mix = data_loader.get_batter_vs_pitch_mix(
+                    _, pitcher_mix, pitcher_handedness = data_loader.get_batter_vs_pitch_mix(
                         batter_info['id'], pitcher_info['id'], start_date, end_date
                     )
-                    # Filter batter's recent data to pitcher's significant pitch types
+                    # Filter batter's recent data to pitcher's significant pitch types and handedness
                     if pitcher_mix is not None and not pitcher_mix.empty and batter_data_temp is not None:
                         significant_pitches = pitcher_mix[pitcher_mix['percentage'] >= 5.0]['pitch_type'].tolist()
                         batter_vs_pitches = batter_data_temp[batter_data_temp['pitch_type'].isin(significant_pitches)]
+                        # Also filter by pitcher handedness if available
+                        if pitcher_handedness and 'p_throws' in batter_vs_pitches.columns:
+                            original_count = len(batter_vs_pitches)
+                            batter_vs_pitches = batter_vs_pitches[batter_vs_pitches['p_throws'] == pitcher_handedness]
+                            filtered_count = len(batter_vs_pitches)
+                            st.info(f"Filtered to {filtered_count} recent pitches vs {pitcher_handedness}H pitchers (from {original_count} total)")
                     else:
                         batter_vs_pitches = None
                 else:
-                    batter_vs_pitches, pitcher_mix = data_loader.get_batter_vs_pitch_mix(
+                    batter_vs_pitches, pitcher_mix, pitcher_handedness = data_loader.get_batter_vs_pitch_mix(
                         batter_info['id'], pitcher_info['id'], start_date, end_date
                     )
+                
+                # Display pitcher handedness info after we have the data
+                if pitcher_handedness:
+                    handedness_text = "Left-handed" if pitcher_handedness == 'L' else "Right-handed"
+                    st.info(f"🥎 Analysis filtered to show batter performance vs {handedness_text} pitchers only")
                 
                 if batter_vs_pitches is None or len(batter_vs_pitches) < min_pitches:
                     st.warning(f"Insufficient data for this analysis. Found {len(batter_vs_pitches) if batter_vs_pitches is not None else 0} pitches against relevant pitch types (minimum: {min_pitches})")
