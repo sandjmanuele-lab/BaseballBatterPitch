@@ -229,10 +229,33 @@ if search_clicked:
                         if not pitch_performance.empty:
                             pitch_performance['pitch_name'] = pitch_performance['pitch_type'].apply(get_pitch_type_name)
                             
-                            # Create performance table
-                            display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate']].copy()
-                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate']
-                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1).astype(str) + '%'
+                            # Create performance table with home runs
+                            display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
+                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
+                            
+                            # Apply bold formatting for high-performance stats
+                            def format_cell(val, column):
+                                if column == 'ISO' and val > 0.268:
+                                    return f"**{val:.3f}**"
+                                elif column == 'Barrel Rate' and (val * 100) > 12.5:
+                                    return f"**{(val * 100):.1f}%**"
+                                elif column == 'HR' and val > 4:
+                                    return f"**{int(val)}**"
+                                elif column == 'Barrel Rate':
+                                    return f"{(val * 100):.1f}%"
+                                elif column == 'ISO':
+                                    return f"{val:.3f}"
+                                elif column == 'AVG':
+                                    return f"{val:.3f}"
+                                elif column == 'SLG':
+                                    return f"{val:.3f}"
+                                else:
+                                    return val
+                            
+                            # Format the dataframe
+                            for col in ['AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']:
+                                if col in display_df.columns:
+                                    display_df[col] = display_df[col].apply(lambda x: format_cell(x, col))
                             
                             st.dataframe(
                                 display_df,
@@ -263,12 +286,27 @@ if search_clicked:
                             st.plotly_chart(fig, width='stretch')
                         
                         with col2:
-                            # Exit velocity table
+                            # Exit velocity table with bold formatting
                             display_exit_df = exit_velo_data[['pitch_name', 'contact_events', 'avg_exit_velo', 'max_exit_velo', 'hard_hit_rate']].copy()
                             display_exit_df.columns = ['Pitch Type', 'Contact', 'Avg EV', 'Max EV', 'Hard Hit %']
-                            display_exit_df['Avg EV'] = display_exit_df['Avg EV'].round(1)
-                            display_exit_df['Max EV'] = display_exit_df['Max EV'].round(1)
-                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1).astype(str) + '%'
+                            
+                            # Apply bold formatting for exit velocity over 100mph
+                            def format_exit_velo(val, column):
+                                if column == 'Avg EV' and val > 100:
+                                    return f"**{val:.1f}**"
+                                elif column == 'Max EV' and val > 100:
+                                    return f"**{val:.1f}**"
+                                elif column == 'Avg EV' or column == 'Max EV':
+                                    return f"{val:.1f}"
+                                elif column == 'Hard Hit %':
+                                    return f"{(val * 100):.1f}%"
+                                else:
+                                    return val
+                            
+                            # Format the dataframe
+                            for col in ['Avg EV', 'Max EV', 'Hard Hit %']:
+                                if col in display_exit_df.columns:
+                                    display_exit_df[col] = display_exit_df[col].apply(lambda x: format_exit_velo(x, col))
                             
                             st.dataframe(
                                 display_exit_df,
@@ -365,10 +403,33 @@ if search_clicked:
                             fig.update_layout(height=600, showlegend=False)
                             st.plotly_chart(fig, width='stretch')
                             
-                            # Performance table
+                            # Performance table with bold formatting
                             display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
                             display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
-                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1).astype(str) + '%'
+                            
+                            # Apply bold formatting for high-performance stats
+                            def format_cell(val, column):
+                                if column == 'ISO' and val > 0.268:
+                                    return f"**{val:.3f}**"
+                                elif column == 'Barrel Rate' and (val * 100) > 12.5:
+                                    return f"**{(val * 100):.1f}%**"
+                                elif column == 'HR' and val > 4:
+                                    return f"**{int(val)}**"
+                                elif column == 'Barrel Rate':
+                                    return f"{(val * 100):.1f}%"
+                                elif column == 'ISO':
+                                    return f"{val:.3f}"
+                                elif column == 'AVG':
+                                    return f"{val:.3f}"
+                                elif column == 'SLG':
+                                    return f"{val:.3f}"
+                                else:
+                                    return val
+                            
+                            # Format the dataframe
+                            for col in ['AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']:
+                                if col in display_df.columns:
+                                    display_df[col] = display_df[col].apply(lambda x: format_cell(x, col))
                             
                             st.dataframe(
                                 display_df,
@@ -399,12 +460,27 @@ if search_clicked:
                             st.plotly_chart(fig, width='stretch')
                         
                         with col2:
-                            # Exit velocity table
+                            # Exit velocity table with bold formatting
                             display_exit_df = exit_velo_data[['pitch_name', 'contact_events', 'avg_exit_velo', 'max_exit_velo', 'hard_hit_rate']].copy()
                             display_exit_df.columns = ['Pitch Type', 'Contact', 'Avg EV', 'Max EV', 'Hard Hit %']
-                            display_exit_df['Avg EV'] = display_exit_df['Avg EV'].round(1)
-                            display_exit_df['Max EV'] = display_exit_df['Max EV'].round(1)
-                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1).astype(str) + '%'
+                            
+                            # Apply bold formatting for exit velocity over 100mph
+                            def format_exit_velo(val, column):
+                                if column == 'Avg EV' and val > 100:
+                                    return f"**{val:.1f}**"
+                                elif column == 'Max EV' and val > 100:
+                                    return f"**{val:.1f}**"
+                                elif column == 'Avg EV' or column == 'Max EV':
+                                    return f"{val:.1f}"
+                                elif column == 'Hard Hit %':
+                                    return f"{(val * 100):.1f}%"
+                                else:
+                                    return val
+                            
+                            # Format the dataframe
+                            for col in ['Avg EV', 'Max EV', 'Hard Hit %']:
+                                if col in display_exit_df.columns:
+                                    display_exit_df[col] = display_exit_df[col].apply(lambda x: format_exit_velo(x, col))
                             
                             st.dataframe(
                                 display_exit_df,
