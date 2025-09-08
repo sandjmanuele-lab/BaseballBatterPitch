@@ -854,10 +854,43 @@ if search_clicked:
                     st.warning("No pitches found with >20% usage. Using all pitcher's pitches.")
                     top_pitches = pitcher_mix['pitch_type'].tolist()
                 
-                st.info(f"Analyzing vs {pitcher_info['name']}'s top pitches: {', '.join([get_pitch_type_name(pt) for pt in top_pitches])}")
+                # Display detailed pitcher pitch mix analysis
+                st.subheader(f"🎯 {pitcher_info['name']}'s Pitch Arsenal")
                 
-                # Analyze each batter on the team
+                col1, col2 = st.columns([1, 2])
+                
+                with col1:
+                    st.write("**Pitch Mix Breakdown:**")
+                    for _, row in pitcher_mix.iterrows():
+                        pitch_name = get_pitch_type_name(row['pitch_type'])
+                        percentage = row['percentage']
+                        is_top_pitch = row['pitch_type'] in top_pitches
+                        
+                        if is_top_pitch:
+                            st.write(f"⭐ **{pitch_name}**: {percentage:.1f}% ({row['count']} pitches)")
+                        else:
+                            st.write(f"• {pitch_name}: {percentage:.1f}% ({row['count']} pitches)")
+                    
+                    st.caption("⭐ indicates pitches used >20% of the time")
+                
+                with col2:
+                    # Create pitch mix pie chart
+                    if len(pitcher_mix) > 0:
+                        fig_pie = px.pie(
+                            pitcher_mix.head(6),  # Show top 6 pitches
+                            values='percentage',
+                            names=pitcher_mix.head(6)['pitch_type'].apply(get_pitch_type_name),
+                            title=f"{pitcher_info['name']}'s Pitch Usage"
+                        )
+                        fig_pie.update_traces(textposition='inside', textinfo='percent+label')
+                        fig_pie.update_layout(height=400)
+                        st.plotly_chart(fig_pie, use_container_width=True)
+                
+                st.info(f"📊 **Focus Analysis**: How {team_name} batters perform against {', '.join([get_pitch_type_name(pt) for pt in top_pitches])}")
+                
+                # Analyze each batter on the team with detailed pitch breakdown
                 team_results = []
+                detailed_pitch_results = []
                 
                 with st.spinner("Analyzing team batters..."):
                     for player in team_roster:
@@ -879,9 +912,26 @@ if search_clicked:
                                     # Calculate metrics for top pitches only
                                     metrics = metrics_calc.calculate_batter_metrics(filtered_data)
                                     
-                                    # Calculate weighted averages for performance vs top pitches
+                                    # Calculate performance by specific pitch type
                                     pitch_performance = metrics_calc.calculate_performance_by_pitch_type(filtered_data)
                                     if not pitch_performance.empty:
+                                        # Store individual pitch performance for detailed breakdown
+                                        for _, pitch_row in pitch_performance.iterrows():
+                                            if pitch_row['pitch_type'] in top_pitches and pitch_row['pitches'] >= 3:
+                                                detailed_pitch_results.append({
+                                                    'Player': batter_name,
+                                                    'Position': position,
+                                                    'Pitch Type': get_pitch_type_name(pitch_row['pitch_type']),
+                                                    'Pitches': int(pitch_row['pitches']),
+                                                    'AVG': pitch_row['avg'],
+                                                    'SLG': pitch_row['slg'],
+                                                    'ISO': pitch_row['iso'],
+                                                    'Barrel Rate': pitch_row['barrel_rate'],
+                                                    'HR': int(pitch_row['home_runs']),
+                                                    'Exit Velo': pitch_row.get('avg_exit_velocity', 0)
+                                                })
+                                        
+                                        # Calculate weighted averages for summary table
                                         top_pitch_performance = pitch_performance[pitch_performance['pitch_type'].isin(top_pitches)]
                                         
                                         if not top_pitch_performance.empty:
@@ -892,10 +942,14 @@ if search_clicked:
                                             weighted_barrel_rate = (top_pitch_performance['barrel_rate'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
                                             total_hr = top_pitch_performance['home_runs'].sum()
                                             
+                                            # Count how many different pitch types this batter has faced
+                                            pitch_types_faced = len(top_pitch_performance)
+                                            
                                             team_results.append({
                                                 'Player': batter_name,
                                                 'Position': position,
-                                                'Pitches': int(total_pitches),
+                                                'Pitch Types': pitch_types_faced,
+                                                'Total Pitches': int(total_pitches),
                                                 'AVG': weighted_avg,
                                                 'SLG': weighted_slg,
                                                 'ISO': weighted_iso,
@@ -906,9 +960,10 @@ if search_clicked:
                             # Skip players with errors (likely no data)
                             continue
                 
-                # Display results
+                # Display results with enhanced pitch mix focus
                 if team_results:
-                    st.subheader(f"⚡ {team_name} Performance vs {pitcher_info['name']}'s Top Pitches")
+                    # Summary table
+                    st.subheader(f"⚡ {team_name} Overall Performance vs {pitcher_info['name']}")
                     
                     team_df = pd.DataFrame(team_results)
                     team_df = team_df.sort_values('AVG', ascending=False)
@@ -927,8 +982,71 @@ if search_clicked:
                         hide_index=True
                     )
                     
-                    st.caption(f"Showing {len(team_results)} batters with sufficient data (minimum 5 pitches)")
-                    st.caption("Bold indicates exceptional performance: AVG >.300, SLG >.500, ISO >.268, Barrel Rate >12.5%, HR >2")
+                    # Detailed pitch-by-pitch breakdown
+                    if detailed_pitch_results:
+                        st.subheader(f"🎯 Detailed Performance by Pitch Type")
+                        st.write(f"**Breaking down how each {team_name} batter performs against specific pitch types**")
+                        
+                        detailed_df = pd.DataFrame(detailed_pitch_results)
+                        detailed_df = detailed_df.sort_values(['Player', 'Pitches'], ascending=[True, False])
+                        
+                        # Format detailed breakdown
+                        display_detailed_df = detailed_df.copy()
+                        display_detailed_df['AVG'] = display_detailed_df['AVG'].apply(lambda x: f"**{x:.3f}**" if x > 0.300 else f"{x:.3f}")
+                        display_detailed_df['SLG'] = display_detailed_df['SLG'].apply(lambda x: f"**{x:.3f}**" if x > 0.500 else f"{x:.3f}")
+                        display_detailed_df['ISO'] = display_detailed_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
+                        display_detailed_df['Barrel Rate'] = display_detailed_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
+                        display_detailed_df['Exit Velo'] = display_detailed_df['Exit Velo'].apply(lambda x: f"**{x:.1f}**" if x > 95 else f"{x:.1f}" if x > 0 else "N/A")
+                        display_detailed_df['HR'] = display_detailed_df['HR'].apply(lambda x: f"**{x}**" if x > 1 else str(x))
+                        
+                        st.dataframe(
+                            display_detailed_df,
+                            width='stretch',
+                            hide_index=True
+                        )
+                        
+                        # Create performance visualization by pitch type
+                        if len(detailed_df) > 0:
+                            st.subheader("📊 Team Performance by Pitch Type")
+                            
+                            # Aggregate performance by pitch type
+                            pitch_agg = detailed_df.groupby('Pitch Type').agg({
+                                'AVG': 'mean',
+                                'SLG': 'mean',
+                                'Pitches': 'sum',
+                                'HR': 'sum'
+                            }).reset_index()
+                            
+                            col1, col2 = st.columns(2)
+                            
+                            with col1:
+                                # Average performance by pitch type
+                                fig_avg = px.bar(
+                                    pitch_agg,
+                                    x='Pitch Type',
+                                    y='AVG',
+                                    title=f"{team_name} Batting Average by Pitch Type",
+                                    text='AVG'
+                                )
+                                fig_avg.update_traces(texttemplate='%{text:.3f}', textposition='outside')
+                                fig_avg.update_layout(yaxis_title="Batting Average")
+                                st.plotly_chart(fig_avg, use_container_width=True)
+                            
+                            with col2:
+                                # Home runs by pitch type
+                                fig_hr = px.bar(
+                                    pitch_agg,
+                                    x='Pitch Type',
+                                    y='HR',
+                                    title=f"{team_name} Home Runs by Pitch Type",
+                                    text='HR'
+                                )
+                                fig_hr.update_traces(texttemplate='%{text}', textposition='outside')
+                                fig_hr.update_layout(yaxis_title="Total Home Runs")
+                                st.plotly_chart(fig_hr, use_container_width=True)
+                    
+                    st.caption(f"📈 **Analysis Summary**: {len(team_results)} batters with sufficient overall data • {len(detailed_pitch_results)} individual pitch type matchups")
+                    st.caption("**Bold formatting**: AVG >.300, SLG >.500, ISO >.268, Barrel Rate >12.5%, Exit Velo >95 mph, HR >1-2")
                 else:
                     st.warning("No batters found with sufficient data against this pitcher's top pitches")
                     st.info("Try expanding the date range or selecting a different pitcher")
