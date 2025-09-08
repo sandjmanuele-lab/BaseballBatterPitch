@@ -522,99 +522,124 @@ if search_clicked:
                     else:
                         st.info("No pitch mix data available for this pitcher")
                 
-                # Load team vs pitcher data
-                team_data = data_loader.get_team_vs_pitcher_data(team_abbreviation, pitcher_info['id'], start_date, end_date)
-                
-                if team_data is None or len(team_data) == 0:
-                    st.warning(f"No data found for {team_abbreviation} vs {pitcher_info['name']} in the specified date range.")
-                else:
-                    # Get individual batter stats
-                    individual_stats = []
-                    for batter_id in team_data['batter'].unique():
-                        batter_data = team_data[team_data['batter'] == batter_id]
-                        events_data = batter_data[batter_data['events'].notna()]
-                        
-                        if len(events_data) >= 1:  # Show all players with at least 1 plate appearance
-                            batter_metrics = metrics_calc.calculate_batting_metrics(batter_data)
-                            
-                            # Get batter name
-                            batter_name = "Unknown"
-                            if not batter_data.empty and 'player_name' in batter_data.columns:
-                                batter_name = batter_data['player_name'].iloc[0]
-                            
-                            # Calculate exit velocity if available
-                            contact_data = batter_data[batter_data['launch_speed'].notna()]
-                            avg_exit_velo = contact_data['launch_speed'].mean() if not contact_data.empty else 0
-                            
-                            individual_stats.append({
-                                'Player': batter_name,
-                                'PA': len(events_data),
-                                'AVG': batter_metrics['avg'],
-                                'SLG': batter_metrics['slg'],
-                                'ISO': batter_metrics['iso'],
-                                'OPS': batter_metrics['ops'],
-                                'Barrel Rate': batter_metrics['barrel_rate'],
-                                'HR': int(batter_metrics['home_runs']),
-                                'Avg EV': avg_exit_velo
-                            })
+                # Get pitcher's pitch types to analyze team performance against
+                if pitcher_data is not None and len(pitcher_data) > 0:
+                    pitch_mix = metrics_calc.calculate_pitch_mix(pitcher_data)
                     
-                    if individual_stats:
-                        import pandas as pd
-                        individual_df = pd.DataFrame(individual_stats)
-                        individual_df = individual_df.sort_values('PA', ascending=False)
+                    if not pitch_mix.empty:
+                        pitcher_pitch_types = pitch_mix['pitch_type'].tolist()
                         
-                        st.subheader(f"👥 {team_abbreviation} Batters vs {pitcher_info['name']}")
-                        st.write(f"**{len(individual_df)} players** have faced {pitcher_info['name']} in this date range")
+                        # Get team players from existing data and analyze against pitcher's pitch mix
+                        team_vs_pitcher_data = data_loader.get_team_vs_pitcher_data(team_abbreviation, pitcher_info['id'], start_date, end_date)
                         
-                        # Format and highlight individual stats
-                        display_individual = individual_df.copy()
-                        display_individual['Barrel Rate'] = (display_individual['Barrel Rate'] * 100).round(1)
-                        display_individual['Avg EV'] = display_individual['Avg EV'].round(1)
+                        st.subheader(f"👥 {team_abbreviation} vs {pitcher_info['name']}'s Pitch Mix")
+                        st.write(f"**Performance against {pitcher_info['name']}'s typical pitch types** (using all available data)")
                         
-                        # Apply highlighting to individual stats
-                        def highlight_individual_stats(row):
-                            styles = [''] * len(row)
-                            # ISO > 0.268
-                            if row['ISO'] > 0.268:
-                                styles[4] = 'background-color: lightgreen'
-                            # OPS > 0.900
-                            if row['OPS'] > 0.900:
-                                styles[5] = 'background-color: lightgreen'
-                            # Barrel Rate > 12.5%
-                            if row['Barrel Rate'] > 12.5:
-                                styles[6] = 'background-color: lightgreen'
-                            # HR > 0 (any home runs)
-                            if row['HR'] > 0:
-                                styles[7] = 'background-color: lightgreen'
-                            # Exit velocity > 100 mph
-                            if row['Avg EV'] > 100:
-                                styles[8] = 'background-color: lightgreen'
-                            return styles
+                        individual_stats = []
                         
-                        # Format barrel rate and exit velocity back to string
-                        display_individual['Barrel Rate'] = display_individual['Barrel Rate'].astype(str) + '%'
-                        display_individual.loc[display_individual['Avg EV'] == 0, 'Avg EV'] = '-'
-                        display_individual.loc[display_individual['Avg EV'] != '-', 'Avg EV'] = display_individual.loc[display_individual['Avg EV'] != '-', 'Avg EV'].astype(str)
+                        if team_vs_pitcher_data is not None and len(team_vs_pitcher_data) > 0:
+                            # Get unique batters from team who have faced this pitcher
+                            team_batters = team_vs_pitcher_data['batter'].unique()
+                            
+                            for batter_id in team_batters:
+                                # Get player's full season batting data
+                                player_data = data_loader.get_batter_data(batter_id, start_date, end_date, recent_atbats_filter)
+                                
+                                if player_data is not None and len(player_data) > 0:
+                                    # Filter to only pitcher's pitch types
+                                    pitch_mix_data = player_data[player_data['pitch_type'].isin(pitcher_pitch_types)]
+                                    
+                                    if len(pitch_mix_data[pitch_mix_data['events'].notna()]) > 0:
+                                        # Calculate metrics against pitcher's pitch mix
+                                        batter_metrics = metrics_calc.calculate_batting_metrics(pitch_mix_data)
+                                        
+                                        # Get player name
+                                        player_name = "Unknown"
+                                        if not player_data.empty and 'player_name' in player_data.columns:
+                                            player_name = player_data['player_name'].iloc[0]
+                                        
+                                        # Calculate exit velocity if available
+                                        contact_data = pitch_mix_data[pitch_mix_data['launch_speed'].notna()]
+                                        avg_exit_velo = contact_data['launch_speed'].mean() if not contact_data.empty else 0
+                                        
+                                        individual_stats.append({
+                                            'Player': player_name,
+                                            'PA': len(pitch_mix_data[pitch_mix_data['events'].notna()]),
+                                            'AVG': batter_metrics['avg'],
+                                            'SLG': batter_metrics['slg'],
+                                            'ISO': batter_metrics['iso'],
+                                            'OPS': batter_metrics['ops'],
+                                            'Barrel Rate': batter_metrics['barrel_rate'],
+                                            'HR': int(batter_metrics['home_runs']),
+                                            'Avg EV': avg_exit_velo
+                                        })
                         
-                        st.dataframe(
-                            display_individual.style.apply(highlight_individual_stats, axis=1),
-                            width='stretch',
-                            hide_index=True
-                        )
-                        
-                        # Summary stats
-                        col1, col2, col3 = st.columns(3)
-                        with col1:
-                            total_pa = individual_df['PA'].sum()
-                            st.metric("Total Plate Appearances", total_pa)
-                        with col2:
-                            total_hrs = individual_df['HR'].sum()
-                            st.metric("Total Home Runs", int(total_hrs))
-                        with col3:
-                            players_with_hits = len(individual_df[individual_df['AVG'] > 0])
-                            st.metric("Players with Hits", players_with_hits)
+                        if individual_stats:
+                            import pandas as pd
+                            individual_df = pd.DataFrame(individual_stats)
+                            individual_df = individual_df.sort_values('PA', ascending=False)
+                            
+                            # Only show players with sufficient data
+                            individual_df = individual_df[individual_df['PA'] >= 5]
+                            
+                            if not individual_df.empty:
+                                st.write(f"**{len(individual_df)} players** with 5+ plate appearances against these pitch types")
+                                
+                                # Format and highlight individual stats
+                                display_individual = individual_df.copy()
+                                display_individual['Barrel Rate'] = (display_individual['Barrel Rate'] * 100).round(1)
+                                display_individual['Avg EV'] = display_individual['Avg EV'].round(1)
+                                
+                                # Apply highlighting to individual stats
+                                def highlight_individual_stats(row):
+                                    styles = [''] * len(row)
+                                    # ISO > 0.268
+                                    if row['ISO'] > 0.268:
+                                        styles[4] = 'background-color: lightgreen'
+                                    # OPS > 0.900
+                                    if row['OPS'] > 0.900:
+                                        styles[5] = 'background-color: lightgreen'
+                                    # Barrel Rate > 12.5%
+                                    if row['Barrel Rate'] > 12.5:
+                                        styles[6] = 'background-color: lightgreen'
+                                    # HR > 4
+                                    if row['HR'] > 4:
+                                        styles[7] = 'background-color: lightgreen'
+                                    # Exit velocity > 100 mph
+                                    if row['Avg EV'] > 100:
+                                        styles[8] = 'background-color: lightgreen'
+                                    return styles
+                                
+                                # Format barrel rate and exit velocity back to string
+                                display_individual['Barrel Rate'] = display_individual['Barrel Rate'].astype(str) + '%'
+                                display_individual.loc[display_individual['Avg EV'] == 0, 'Avg EV'] = '-'
+                                display_individual.loc[display_individual['Avg EV'] != '-', 'Avg EV'] = display_individual.loc[display_individual['Avg EV'] != '-', 'Avg EV'].astype(str)
+                                
+                                st.dataframe(
+                                    display_individual.style.apply(highlight_individual_stats, axis=1),
+                                    width='stretch',
+                                    hide_index=True
+                                )
+                                
+                                # Summary stats
+                                col1, col2, col3 = st.columns(3)
+                                with col1:
+                                    total_pa = individual_df['PA'].sum()
+                                    st.metric("Total PA vs Pitch Mix", total_pa)
+                                with col2:
+                                    total_hrs = individual_df['HR'].sum()
+                                    st.metric("Total HR vs Pitch Mix", int(total_hrs))
+                                with col3:
+                                    avg_ops = individual_df['OPS'].mean()
+                                    st.metric("Avg Team OPS", f"{avg_ops:.3f}")
+                            else:
+                                st.info("No players with sufficient plate appearances (5+) against these pitch types")
+                        else:
+                            st.info(f"No {team_abbreviation} batting data available against these pitch types")
                     else:
-                        st.info(f"No {team_abbreviation} batters found against {pitcher_info['name']} in this date range")
+                        st.info("No pitch mix data available for this pitcher")
+                else:
+                    st.warning("No pitcher data available to determine pitch mix")
             
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
