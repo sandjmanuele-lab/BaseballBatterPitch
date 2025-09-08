@@ -328,57 +328,86 @@ class DataLoader:
             if not text_content:
                 return []
             
-            # Parse player names from the content
+            # Parse player names from the content more intelligently
             players = []
             
-            # Look for player names patterns in the text
-            # Rotowire typically lists players with positions
-            lines = text_content.split('\n')
+            # Common MLB first names to help identify real players
+            common_first_names = {
+                'aaron', 'adam', 'adrian', 'albert', 'alex', 'andrew', 'anthony', 'austin', 'brandon', 
+                'brian', 'carlos', 'christian', 'christopher', 'corey', 'daniel', 'david', 'derek',
+                'dominic', 'eduardo', 'edwin', 'eric', 'fernando', 'francisco', 'garrett', 'george',
+                'giovanni', 'hunter', 'jacob', 'jake', 'james', 'jason', 'jesus', 'joey', 'john',
+                'jonathan', 'jordan', 'jose', 'josh', 'juan', 'justin', 'kevin', 'kyle', 'luis',
+                'marcus', 'mark', 'martin', 'matt', 'matthew', 'max', 'michael', 'miguel', 'mike',
+                'nathan', 'nelson', 'nick', 'omar', 'paul', 'pedro', 'rafael', 'richard', 'roberto',
+                'ronald', 'ryan', 'salvador', 'samuel', 'scott', 'steven', 'thomas', 'tim', 'tony',
+                'tyler', 'victor', 'vladimir', 'william', 'mookie', 'ozzie', 'yordan', 'gleyber',
+                'giancarlo', 'freddie', 'ronald', 'francisco', 'jazz', 'chas', 'kyle', 'bryce'
+            }
             
-            # Common position abbreviations
-            positions = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'OF', 'IF', 'P', 'SP', 'RP']
+            lines = text_content.split('\n')
+            positions = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'OF', 'IF']
             
             player_count = 0
             for line in lines:
                 line = line.strip()
-                if not line:
+                if len(line) < 8 or len(line) > 50:  # Reasonable length for player name + position
                     continue
                 
-                # Look for patterns like "Player Name Position" or "Player Name (Position)"
-                for pos in positions:
-                    if pos in line and len(line.split()) >= 2:
-                        # Extract potential player name
-                        words = line.split()
+                # Look for lines with position indicators
+                words = line.split()
+                if len(words) >= 2:
+                    # Check if any position is mentioned
+                    has_position = any(pos in line for pos in positions)
+                    
+                    if has_position:
+                        # Extract name (usually first 2-3 words before position)
                         name_words = []
-                        
-                        for word in words:
-                            if word in positions or word.startswith('(') or word.endswith(')'):
+                        for i, word in enumerate(words):
+                            clean_word = word.replace(',', '').replace('.', '').replace('(', '').replace(')', '')
+                            
+                            # Stop if we hit a position or other indicators
+                            if (clean_word in positions or 
+                                clean_word.lower() in ['news', 'update', 'injury', 'status', 'report', 'latest'] or
+                                len(clean_word) < 2):
                                 break
-                            if word.replace(',', '').replace('.', '').isalpha():
-                                name_words.append(word.replace(',', '').replace('.', ''))
+                                
+                            # Only include words that look like names
+                            if clean_word.isalpha() and len(clean_word) >= 2:
+                                name_words.append(clean_word)
+                                
+                            # Limit to 3 words max (first, middle, last)
+                            if len(name_words) >= 3:
+                                break
                         
-                        if len(name_words) >= 2:  # At least first and last name
+                        # Validate the name
+                        if (len(name_words) >= 2 and 
+                            name_words[0].lower() in common_first_names):
+                            
                             full_name = ' '.join(name_words)
                             
-                            # Avoid duplicates and common false positives
+                            # Check for duplicates and reasonable name length
                             if (full_name not in [p['name'] for p in players] and 
-                                len(full_name) > 5 and 
-                                not any(word.lower() in ['team', 'roster', 'depth', 'chart', 'news'] for word in name_words)):
+                                6 <= len(full_name) <= 25):
+                                
+                                # Determine position from the line
+                                detected_pos = 'IF'  # Default
+                                for pos in positions:
+                                    if pos in line:
+                                        detected_pos = pos
+                                        break
                                 
                                 players.append({
-                                    'id': 999000 + player_count,  # Temporary ID
+                                    'id': 999000 + player_count,
                                     'name': full_name,
-                                    'position': pos
+                                    'position': detected_pos
                                 })
                                 player_count += 1
                                 
-                                if len(players) >= 15:  # Limit to reasonable roster size
+                                if len(players) >= 12:  # Reasonable roster size
                                     break
-                
-                if len(players) >= 15:
-                    break
             
-            return players[:15]  # Return up to 15 players
+            return players
             
         except Exception as e:
             st.warning(f"Could not scrape roster from rotowire: {str(e)}")
@@ -477,22 +506,50 @@ class DataLoader:
         
         # Try scraping from rotowire as secondary option
         rotowire_roster = _self.get_rotowire_roster(team_name)
-        if rotowire_roster:
-            st.info(f"Using roster data from rotowire.com for {team_name}")
-            return rotowire_roster
+        
+        # If rotowire found some players, combine with fallback data for a more complete roster
+        if rotowire_roster and len(rotowire_roster) >= 3:
+            if team_name in fallback_rosters:
+                # Combine rotowire data with known stars, avoiding duplicates
+                combined_roster = list(rotowire_roster)
+                for star_player in fallback_rosters[team_name]:
+                    if not any(star_player['name'] in player['name'] or player['name'] in star_player['name'] 
+                             for player in combined_roster):
+                        combined_roster.append(star_player)
+                
+                st.info(f"Using combined roster data from rotowire.com and known stars for {team_name}")
+                return combined_roster[:15]  # Limit to 15 players
+            else:
+                st.info(f"Using roster data from rotowire.com for {team_name}")
+                return rotowire_roster
         
         # Use fallback roster if available
         if team_name in fallback_rosters:
-            st.info(f"Using known star players for {team_name} (API and web data unavailable)")
-            return fallback_rosters[team_name]
+            if rotowire_roster:
+                # If rotowire found some players but not enough, add them to fallback
+                combined_roster = list(fallback_rosters[team_name])
+                for web_player in rotowire_roster:
+                    if not any(web_player['name'] in player['name'] or player['name'] in web_player['name'] 
+                             for player in combined_roster):
+                        combined_roster.append(web_player)
+                
+                st.info(f"Using known stars plus {len(rotowire_roster)} additional players from rotowire.com for {team_name}")
+                return combined_roster
+            else:
+                st.info(f"Using known star players for {team_name} (API and web data limited)")
+                return fallback_rosters[team_name]
         else:
-            # Create a generic roster using player search for other teams
-            st.warning(f"Limited roster data available for {team_name}")
-            return [
-                {"id": 999999, "name": "Team Player 1", "position": "OF"},
-                {"id": 999998, "name": "Team Player 2", "position": "IF"},
-                {"id": 999997, "name": "Team Player 3", "position": "C"}
-            ]
+            # For teams not in fallback, use rotowire data or generic
+            if rotowire_roster:
+                st.info(f"Using {len(rotowire_roster)} players from rotowire.com for {team_name}")
+                return rotowire_roster
+            else:
+                st.warning(f"Limited roster data available for {team_name}")
+                return [
+                    {"id": 999999, "name": "Team Player 1", "position": "OF"},
+                    {"id": 999998, "name": "Team Player 2", "position": "IF"},
+                    {"id": 999997, "name": "Team Player 3", "position": "C"}
+                ]
 
     @st.cache_data(ttl=1800)  # Cache for 30 minutes
     def get_pitcher_pitch_mix(_self, pitcher_id, start_date, end_date):
