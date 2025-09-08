@@ -118,17 +118,29 @@ search_clicked = st.sidebar.button("🔍 Analyze Matchup", type="primary")
 
 # Main content area
 if search_clicked:
-    if not batter_name and analysis_type != "Pitcher vs All Batters":
-        st.error("Please enter a batter name")
-        st.stop()
-    
-    if not pitcher_name and analysis_type == "Batter vs Specific Pitcher":
-        st.error("Please enter a pitcher name for specific matchup analysis")
-        st.stop()
-    
-    if not pitcher_name and analysis_type == "Pitcher vs All Batters":
-        st.error("Please enter a pitcher name")
-        st.stop()
+    # Validation based on analysis type
+    if analysis_type == "Batter vs Specific Pitcher":
+        if not batter_name:
+            st.error("Please enter a batter name")
+            st.stop()
+        if not pitcher_name:
+            st.error("Please enter a pitcher name for specific matchup analysis")
+            st.stop()
+    elif analysis_type == "Batter vs All Pitchers":
+        if not batter_name:
+            st.error("Please enter a batter name")
+            st.stop()
+    elif analysis_type == "Pitcher vs All Batters":
+        if not pitcher_name:
+            st.error("Please enter a pitcher name")
+            st.stop()
+    elif analysis_type == "Team vs Specific Pitcher":
+        if not pitcher_name:
+            st.error("Please enter a pitcher name")
+            st.stop()
+        if not team_name:
+            st.error("Please select a team")
+            st.stop()
     
     # Validate date range
     if not validate_date_range(start_date, end_date):
