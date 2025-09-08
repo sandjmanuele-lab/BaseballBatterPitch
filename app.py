@@ -80,6 +80,12 @@ pitcher_name = st.sidebar.text_input(
     placeholder="e.g., Cole, Gerrit"
 )
 
+# Analysis type
+analysis_type = st.sidebar.radio(
+    "Analysis Type",
+    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Pitcher"]
+)
+
 # Team selection (for Team vs Pitcher analysis)
 team_abbreviation = None
 if analysis_type == "Team vs Pitcher":
@@ -92,12 +98,6 @@ if analysis_type == "Team vs Pitcher":
         ],
         index=0
     )
-
-# Analysis type
-analysis_type = st.sidebar.radio(
-    "Analysis Type",
-    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Pitcher"]
-)
 
 # Recent at-bats filter (only for batter analysis)
 recent_atbats_filter = None
