@@ -1039,6 +1039,118 @@ if search_clicked:
                     st.info(f"Looking for batters who have faced {', '.join([get_pitch_type_name(pt) for pt in pitcher_pitch_types])} from {pitcher_handedness or 'any handedness'} pitchers in the selected date range.")
                     st.info("Try expanding the date range or selecting a different pitcher.")
 
+            elif analysis_type == "Team Batting Roster":
+                # Team Roster Display
+                if team_name is None:
+                    st.error("Please select a team")
+                    st.stop()
+                
+                st.header(f"📋 {team_name} - Batting Roster")
+                st.info("Current roster information from multiple data sources")
+                
+                # Get team roster
+                with st.spinner("Loading team roster..."):
+                    team_roster = data_loader.get_team_roster(team_name)
+                    
+                if not team_roster:
+                    st.error("Could not load team roster")
+                    st.stop()
+                
+                # Display roster in a clean format
+                st.subheader(f"🏟️ {team_name} Players")
+                
+                # Convert roster to DataFrame for better display
+                roster_df = pd.DataFrame(team_roster)
+                
+                # Group by position for better organization
+                position_order = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'OF', 'IF', 'P', 'SP', 'RP']
+                
+                # Create columns for different position groups
+                col1, col2, col3 = st.columns(3)
+                
+                with col1:
+                    st.markdown("**🧤 Infielders & Catchers**")
+                    infield_positions = ['C', '1B', '2B', '3B', 'SS', 'IF']
+                    infield_players = roster_df[roster_df['position'].isin(infield_positions)]
+                    
+                    if not infield_players.empty:
+                        for _, player in infield_players.iterrows():
+                            st.write(f"• **{player['name']}** ({player['position']})")
+                    else:
+                        st.write("No infield players found")
+                
+                with col2:
+                    st.markdown("**🏃 Outfielders**")
+                    outfield_positions = ['LF', 'CF', 'RF', 'OF', 'DH']
+                    outfield_players = roster_df[roster_df['position'].isin(outfield_positions)]
+                    
+                    if not outfield_players.empty:
+                        for _, player in outfield_players.iterrows():
+                            st.write(f"• **{player['name']}** ({player['position']})")
+                    else:
+                        st.write("No outfield players found")
+                
+                with col3:
+                    st.markdown("**⚾ Pitchers**")
+                    pitcher_positions = ['P', 'SP', 'RP']
+                    pitcher_players = roster_df[roster_df['position'].isin(pitcher_positions)]
+                    
+                    if not pitcher_players.empty:
+                        for _, player in pitcher_players.iterrows():
+                            st.write(f"• **{player['name']}** ({player['position']})")
+                    else:
+                        st.write("No pitchers found")
+                
+                # Summary statistics
+                st.subheader("📊 Roster Summary")
+                col1, col2, col3, col4 = st.columns(4)
+                
+                with col1:
+                    total_players = len(roster_df)
+                    st.metric("Total Players", total_players)
+                
+                with col2:
+                    position_counts = roster_df['position'].value_counts()
+                    most_common_pos = position_counts.index[0] if not position_counts.empty else "N/A"
+                    st.metric("Most Common Position", most_common_pos)
+                
+                with col3:
+                    infield_count = len(roster_df[roster_df['position'].isin(['C', '1B', '2B', '3B', 'SS', 'IF'])])
+                    st.metric("Infielders", infield_count)
+                
+                with col4:
+                    outfield_count = len(roster_df[roster_df['position'].isin(['LF', 'CF', 'RF', 'OF', 'DH'])])
+                    st.metric("Outfielders", outfield_count)
+                
+                # Full roster table
+                st.subheader("📋 Complete Roster Table")
+                
+                # Clean up the display DataFrame
+                display_roster = roster_df.copy()
+                display_roster = display_roster.rename(columns={
+                    'name': 'Player Name',
+                    'position': 'Position',
+                    'id': 'Player ID'
+                })
+                
+                # Sort by position using custom order
+                def position_sort_key(pos):
+                    try:
+                        return position_order.index(pos)
+                    except ValueError:
+                        return len(position_order)
+                
+                display_roster['sort_key'] = display_roster['Position'].apply(position_sort_key)
+                display_roster = display_roster.sort_values('sort_key').drop('sort_key', axis=1)
+                
+                st.dataframe(
+                    display_roster[['Player Name', 'Position']],
+                    width='stretch',
+                    hide_index=True
+                )
+                
+                st.caption(f"📈 **Roster loaded from**: Multiple sources including MLB API, rotowire.com, and known star players")
+
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
                     st.error("Pitcher information not found")
