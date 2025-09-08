@@ -71,9 +71,15 @@ pitcher_name = st.sidebar.text_input(
     placeholder="e.g., Cole, Gerrit"
 )
 
+# Analysis type
+analysis_type = st.sidebar.radio(
+    "Analysis Type",
+    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher"]
+)
+
 # Team search (for team analysis)
 team_name = None
-if st.sidebar.radio("Analysis Type", ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher"], key="temp_analysis_check") == "Team vs Specific Pitcher":
+if analysis_type == "Team vs Specific Pitcher":
     team_name = st.sidebar.selectbox(
         "Select Team",
         ["Arizona Diamondbacks", "Atlanta Braves", "Baltimore Orioles", "Boston Red Sox", 
@@ -85,12 +91,6 @@ if st.sidebar.radio("Analysis Type", ["Batter vs Specific Pitcher", "Batter vs A
          "Seattle Mariners", "St. Louis Cardinals", "Tampa Bay Rays", "Texas Rangers",
          "Toronto Blue Jays", "Washington Nationals"]
     )
-
-# Analysis type
-analysis_type = st.sidebar.radio(
-    "Analysis Type",
-    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher"]
-)
 
 # Recent at-bats filter (only for batter analysis)
 recent_atbats_filter = None
