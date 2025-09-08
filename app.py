@@ -635,13 +635,43 @@ if search_clicked:
                             display_df = pitch_performance[['pitch_name_with_pct', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
                             display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
                             
-                            # Calculate weighted averages for the bottom row
+                            # Calculate weighted averages using pitcher usage percentages
                             total_pitches = display_df['Pitches'].sum()
-                            weighted_avg = (display_df['AVG'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
-                            weighted_slg = (display_df['SLG'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
-                            weighted_iso = (display_df['ISO'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
-                            weighted_barrel_rate = (display_df['Barrel Rate'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                            sample_weighted_avg = (display_df['AVG'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                            sample_weighted_slg = (display_df['SLG'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                            sample_weighted_iso = (display_df['ISO'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
+                            sample_weighted_barrel_rate = (display_df['Barrel Rate'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
                             total_hr = display_df['HR'].sum()
+                            
+                            # Calculate weighted averages using pitcher's usage percentages
+                            usage_weighted_stats = None
+                            if pitcher_mix is not None and not pitcher_mix.empty:
+                                # Merge pitch performance with pitcher percentages for weighting
+                                pitch_with_weights = pitch_performance.merge(
+                                    pitcher_mix[['pitch_type', 'percentage']], 
+                                    on='pitch_type', 
+                                    how='inner'
+                                )
+                                
+                                if not pitch_with_weights.empty:
+                                    total_weight = pitch_with_weights['percentage'].sum()
+                                    
+                                    if total_weight > 0:
+                                        usage_weighted_avg = (pitch_with_weights['avg'] * pitch_with_weights['percentage']).sum() / total_weight
+                                        usage_weighted_slg = (pitch_with_weights['slg'] * pitch_with_weights['percentage']).sum() / total_weight
+                                        usage_weighted_iso = (pitch_with_weights['iso'] * pitch_with_weights['percentage']).sum() / total_weight
+                                        usage_weighted_barrel_rate = (pitch_with_weights['barrel_rate'] * pitch_with_weights['percentage']).sum() / total_weight
+                                        usage_weighted_hr = (pitch_with_weights['home_runs'] * pitch_with_weights['percentage']).sum() / total_weight
+                                        
+                                        usage_weighted_stats = {
+                                            'Pitch Type': 'WEIGHTED BY USAGE %',
+                                            'Pitches': f"{total_weight:.1f}%",
+                                            'AVG': usage_weighted_avg,
+                                            'SLG': usage_weighted_slg,
+                                            'ISO': usage_weighted_iso,
+                                            'Barrel Rate': usage_weighted_barrel_rate,
+                                            'HR': usage_weighted_hr
+                                        }
                             
                             # Calculate averages for pitches thrown over 20% of the time
                             if pitcher_mix is not None and not pitcher_mix.empty:
@@ -668,24 +698,44 @@ if search_clicked:
                                     }
                                     display_df = pd.concat([display_df, pd.DataFrame([top_avg_row])], ignore_index=True)
                             
-                            # Add overall average row
+                            # Add weighted by usage percentage row (if available)
+                            if usage_weighted_stats:
+                                display_df = pd.concat([display_df, pd.DataFrame([usage_weighted_stats])], ignore_index=True)
+                            
+                            # Add sample-weighted average row
                             avg_row = {
-                                'Pitch Type': 'AVERAGE',
+                                'Pitch Type': 'SAMPLE AVERAGE',
                                 'Pitches': total_pitches,
-                                'AVG': weighted_avg,
-                                'SLG': weighted_slg,
-                                'ISO': weighted_iso,
-                                'Barrel Rate': weighted_barrel_rate,
+                                'AVG': sample_weighted_avg,
+                                'SLG': sample_weighted_slg,
+                                'ISO': sample_weighted_iso,
+                                'Barrel Rate': sample_weighted_barrel_rate,
                                 'HR': total_hr
                             }
                             display_df = pd.concat([display_df, pd.DataFrame([avg_row])], ignore_index=True)
                             
                             # Format numeric columns with bold highlighting for exceptional stats
-                            display_df['AVG'] = display_df['AVG'].apply(lambda x: f"{x:.3f}")
-                            display_df['SLG'] = display_df['SLG'].apply(lambda x: f"{x:.3f}")
-                            display_df['ISO'] = display_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
-                            display_df['Barrel Rate'] = display_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
-                            display_df['HR'] = display_df['HR'].apply(lambda x: f"**{int(x)}**" if x > 4 else str(int(x)))
+                            def format_avg(x): 
+                                if isinstance(x, str): return x
+                                return f"{x:.3f}"
+                            def format_slg(x):
+                                if isinstance(x, str): return x 
+                                return f"{x:.3f}"
+                            def format_iso(x): 
+                                if isinstance(x, str): return x
+                                return f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}"
+                            def format_barrel(x): 
+                                if isinstance(x, str): return x
+                                return f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%"
+                            def format_hr(x): 
+                                if isinstance(x, str): return x
+                                return f"**{int(x)}**" if x > 4 else str(int(x))
+                                
+                            display_df['AVG'] = display_df['AVG'].apply(format_avg)
+                            display_df['SLG'] = display_df['SLG'].apply(format_slg)
+                            display_df['ISO'] = display_df['ISO'].apply(format_iso)
+                            display_df['Barrel Rate'] = display_df['Barrel Rate'].apply(format_barrel)
+                            display_df['HR'] = display_df['HR'].apply(format_hr)
                             
                             st.dataframe(
                                 display_df,
