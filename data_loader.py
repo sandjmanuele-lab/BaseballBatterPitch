@@ -259,12 +259,12 @@ class DataLoader:
         return data
     
     @st.cache_data(ttl=3600)  # Cache for 1 hour
-    def get_team_roster(_self, team_name, year=2025):
+    def get_team_roster(_self, team_name, year=None):
         """
         Get team roster from MLB Stats API
         Args:
             team_name: Full team name (e.g., "New York Yankees")
-            year: Season year
+            year: Season year (if None, tries current year then falls back to 2024)
         Returns:
             List of player dictionaries with id, name, and position
         """
@@ -288,27 +288,57 @@ class DataLoader:
                 st.error(f"Team '{team_name}' not found")
                 return []
             
-            # Get team roster
-            roster = mlb.get('teams/{}/roster'.format(team_id), {'rosterType': 'active', 'season': year})
-            
+            # Try different approaches to get roster data
             players = []
+            roster = None
+            
+            # If no year specified, try 2025 first, then 2024
+            years_to_try = [year] if year else [2025, 2024]
+            
+            for try_year in years_to_try:
+                try:
+                    # Try active roster first
+                    roster = mlb.get(f'teams/{team_id}/roster', {'rosterType': 'active', 'season': try_year})
+                    
+                    if not roster or 'roster' not in roster or not roster['roster']:
+                        # Try 40-man roster if active roster is empty
+                        roster = mlb.get(f'teams/{team_id}/roster', {'rosterType': 'fullSeason', 'season': try_year})
+                    
+                    if roster and 'roster' in roster and roster['roster']:
+                        break  # Found valid roster data
+                        
+                except Exception as roster_error:
+                    st.warning(f"Could not load roster for {try_year}: {str(roster_error)}")
+                    continue
+            
             if roster and 'roster' in roster:
                 for player_data in roster['roster']:
                     player = player_data.get('person', {})
                     position = player_data.get('position', {})
                     
                     # Focus on position players (batters) for this analysis
-                    if position.get('type') == 'Hitter' or position.get('abbreviation') in ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'OF']:
+                    position_type = position.get('type', '')
+                    position_abbr = position.get('abbreviation', '')
+                    
+                    # Include hitters and common position abbreviations
+                    if (position_type == 'Hitter' or 
+                        position_abbr in ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'OF', 'IF'] or
+                        position_type == 'Infielder' or position_type == 'Outfielder'):
+                        
                         players.append({
                             'id': player.get('id'),
                             'name': player.get('fullName', ''),
-                            'position': position.get('abbreviation', 'Unknown')
+                            'position': position_abbr or 'Unknown'
                         })
+            
+            if not players:
+                st.warning(f"No position players found for {team_name}. This may be due to roster availability.")
             
             return players
             
         except Exception as e:
             st.error(f"Error loading team roster: {str(e)}")
+            st.info("This may be due to roster data not being available for the current season yet.")
             return []
 
     @st.cache_data(ttl=1800)  # Cache for 30 minutes
