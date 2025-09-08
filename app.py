@@ -74,12 +74,12 @@ pitcher_name = st.sidebar.text_input(
 # Analysis type
 analysis_type = st.sidebar.radio(
     "Analysis Type",
-    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher"]
+    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Specific Pitcher", "Team Batting Roster"]
 )
 
 # Team search (for team analysis)
 team_name = None
-if analysis_type == "Team vs Specific Pitcher":
+if analysis_type in ["Team vs Specific Pitcher", "Team Batting Roster"]:
     team_name = st.sidebar.selectbox(
         "Select Team",
         ["Arizona Diamondbacks", "Atlanta Braves", "Baltimore Orioles", "Boston Red Sox", 
@@ -94,7 +94,7 @@ if analysis_type == "Team vs Specific Pitcher":
 
 # Recent at-bats filter (only for batter analysis)
 recent_atbats_filter = None
-if analysis_type != "Pitcher vs All Batters":
+if analysis_type not in ["Pitcher vs All Batters", "Team Batting Roster"]:
     st.sidebar.subheader("Analysis Options")
     use_recent_filter = st.sidebar.checkbox("Limit to Recent At-Bats")
     if use_recent_filter:
@@ -104,14 +104,16 @@ if analysis_type != "Pitcher vs All Batters":
             index=2  # Default to 15
         )
 
-# Minimum sample size
-min_pitches = st.sidebar.slider(
-    "Minimum Pitches for Analysis",
-    min_value=10,
-    max_value=100,
-    value=25,
-    step=5
-)
+# Minimum sample size (not needed for roster display)
+min_pitches = None
+if analysis_type != "Team Batting Roster":
+    min_pitches = st.sidebar.slider(
+        "Minimum Pitches for Analysis",
+        min_value=10,
+        max_value=100,
+        value=25,
+        step=5
+    )
 
 # Search button
 search_clicked = st.sidebar.button("🔍 Analyze Matchup", type="primary")
@@ -138,6 +140,10 @@ if search_clicked:
         if not pitcher_name:
             st.error("Please enter a pitcher name")
             st.stop()
+        if not team_name:
+            st.error("Please select a team")
+            st.stop()
+    elif analysis_type == "Team Batting Roster":
         if not team_name:
             st.error("Please select a team")
             st.stop()
