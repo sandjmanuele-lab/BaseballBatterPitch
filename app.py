@@ -254,13 +254,13 @@ if search_clicked:
                                 styles = [''] * len(row)
                                 # ISO > 0.268
                                 if row['ISO'] > 0.268:
-                                    styles[4] = 'background-color: lightgreen'
+                                    styles[4] = 'font-weight: bold'
                                 # Barrel Rate > 12.5%
                                 if row['Barrel Rate'] > 12.5:
-                                    styles[5] = 'background-color: lightgreen'
+                                    styles[5] = 'font-weight: bold'
                                 # HR > 4
                                 if row['HR'] > 4:
-                                    styles[6] = 'background-color: lightgreen'
+                                    styles[6] = 'font-weight: bold'
                                 return styles
                             
                             # Format barrel rate back to string after highlighting check
@@ -307,10 +307,10 @@ if search_clicked:
                                 styles = [''] * len(row)
                                 # Avg Exit Velocity > 100 mph
                                 if row['Avg EV'] > 100:
-                                    styles[2] = 'background-color: lightgreen'
+                                    styles[2] = 'font-weight: bold'
                                 # Max Exit Velocity > 100 mph
                                 if row['Max EV'] > 100:
-                                    styles[3] = 'background-color: lightgreen'
+                                    styles[3] = 'font-weight: bold'
                                 return styles
                             
                             # Format hard hit % back to string after highlighting check
@@ -423,13 +423,13 @@ if search_clicked:
                                 styles = [''] * len(row)
                                 # ISO > 0.268
                                 if row['ISO'] > 0.268:
-                                    styles[4] = 'background-color: lightgreen'
+                                    styles[4] = 'font-weight: bold'
                                 # Barrel Rate > 12.5%
                                 if row['Barrel Rate'] > 12.5:
-                                    styles[5] = 'background-color: lightgreen'
+                                    styles[5] = 'font-weight: bold'
                                 # HR > 4
                                 if row['HR'] > 4:
-                                    styles[6] = 'background-color: lightgreen'
+                                    styles[6] = 'font-weight: bold'
                                 return styles
                             
                             # Format barrel rate back to string after highlighting check
@@ -476,10 +476,10 @@ if search_clicked:
                                 styles = [''] * len(row)
                                 # Avg Exit Velocity > 100 mph
                                 if row['Avg EV'] > 100:
-                                    styles[2] = 'background-color: lightgreen'
+                                    styles[2] = 'font-weight: bold'
                                 # Max Exit Velocity > 100 mph
                                 if row['Max EV'] > 100:
-                                    styles[3] = 'background-color: lightgreen'
+                                    styles[3] = 'font-weight: bold'
                                 return styles
                             
                             # Format hard hit % back to string after highlighting check
@@ -579,19 +579,19 @@ if search_clicked:
                             try:
                                 # ISO > 0.268
                                 if row['ISO'] > 0.268:
-                                    styles[4] = 'background-color: lightgreen'
+                                    styles[4] = 'font-weight: bold'
                                 # OPS > 0.900
                                 if row['OPS'] > 0.900:
-                                    styles[5] = 'background-color: lightgreen'
+                                    styles[5] = 'font-weight: bold'
                                 # Barrel Rate > 12.5% (already converted to percentage)
                                 if row['Barrel Rate'] > 12.5:
-                                    styles[6] = 'background-color: lightgreen'
+                                    styles[6] = 'font-weight: bold'
                                 # HR > 0 (any home runs)
                                 if row['HR'] > 0:
-                                    styles[7] = 'background-color: lightgreen'
+                                    styles[7] = 'font-weight: bold'
                                 # Exit velocity > 100 mph
                                 if row['Avg EV'] > 100:
-                                    styles[8] = 'background-color: lightgreen'
+                                    styles[8] = 'font-weight: bold'
                             except:
                                 pass  # Skip highlighting if comparison fails
                             return styles
