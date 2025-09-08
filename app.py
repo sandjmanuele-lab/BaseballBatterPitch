@@ -83,25 +83,12 @@ pitcher_name = st.sidebar.text_input(
 # Analysis type
 analysis_type = st.sidebar.radio(
     "Analysis Type",
-    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters", "Team vs Pitcher"]
+    ["Batter vs Specific Pitcher", "Batter vs All Pitchers", "Pitcher vs All Batters"]
 )
-
-# Team selection (for Team vs Pitcher analysis)
-team_abbreviation = None
-if analysis_type == "Team vs Pitcher":
-    team_abbreviation = st.sidebar.selectbox(
-        "Select Team",
-        [
-            "LAA", "HOU", "OAK", "TOR", "ATL", "MIL", "STL", "CHC", "ARI", "LAD", 
-            "SF", "CLE", "SEA", "MIA", "NYM", "WSH", "BAL", "SD", "PHI", "PIT", 
-            "TEX", "TB", "BOS", "CIN", "COL", "KC", "DET", "MIN", "CWS", "NYY"
-        ],
-        index=0
-    )
 
 # Recent at-bats filter (only for batter analysis)
 recent_atbats_filter = None
-if analysis_type not in ["Pitcher vs All Batters", "Team vs Pitcher"]:
+if analysis_type != "Pitcher vs All Batters":
     st.sidebar.subheader("Analysis Options")
     use_recent_filter = st.sidebar.checkbox("Limit to Recent At-Bats")
     if use_recent_filter:
@@ -125,7 +112,7 @@ search_clicked = st.sidebar.button("🔍 Analyze Matchup", type="primary")
 
 # Main content area
 if search_clicked:
-    if not batter_name and analysis_type not in ["Pitcher vs All Batters", "Team vs Pitcher"]:
+    if not batter_name and analysis_type != "Pitcher vs All Batters":
         st.error("Please enter a batter name")
         st.stop()
     
@@ -133,7 +120,7 @@ if search_clicked:
         st.error("Please enter a pitcher name for specific matchup analysis")
         st.stop()
     
-    if not pitcher_name and analysis_type in ["Pitcher vs All Batters", "Team vs Pitcher"]:
+    if not pitcher_name and analysis_type == "Pitcher vs All Batters":
         st.error("Please enter a pitcher name")
         st.stop()
     
@@ -242,32 +229,13 @@ if search_clicked:
                         if not pitch_performance.empty:
                             pitch_performance['pitch_name'] = pitch_performance['pitch_type'].apply(get_pitch_type_name)
                             
-                            # Create performance table with home runs
-                            display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
-                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
-                            
-                            # Format barrel rate as percentage
-                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1)
-                            
-                            # Apply conditional formatting with green highlighting
-                            def highlight_excellent_stats(row):
-                                styles = [''] * len(row)
-                                # ISO > 0.268
-                                if row['ISO'] > 0.268:
-                                    styles[4] = 'font-weight: bold'
-                                # Barrel Rate > 12.5%
-                                if row['Barrel Rate'] > 12.5:
-                                    styles[5] = 'font-weight: bold'
-                                # HR > 4
-                                if row['HR'] > 4:
-                                    styles[6] = 'font-weight: bold'
-                                return styles
-                            
-                            # Format barrel rate back to string after highlighting check
-                            display_df['Barrel Rate'] = display_df['Barrel Rate'].astype(str) + '%'
+                            # Create performance table
+                            display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate']].copy()
+                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate']
+                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1).astype(str) + '%'
                             
                             st.dataframe(
-                                display_df.style.apply(highlight_excellent_stats, axis=1),
+                                display_df,
                                 width='stretch',
                                 hide_index=True
                             )
@@ -295,29 +263,15 @@ if search_clicked:
                             st.plotly_chart(fig, width='stretch')
                         
                         with col2:
-                            # Exit velocity table with highlighting
+                            # Exit velocity table
                             display_exit_df = exit_velo_data[['pitch_name', 'contact_events', 'avg_exit_velo', 'max_exit_velo', 'hard_hit_rate']].copy()
                             display_exit_df.columns = ['Pitch Type', 'Contact', 'Avg EV', 'Max EV', 'Hard Hit %']
                             display_exit_df['Avg EV'] = display_exit_df['Avg EV'].round(1)
                             display_exit_df['Max EV'] = display_exit_df['Max EV'].round(1)
-                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1)
-                            
-                            # Apply conditional formatting for exit velocity
-                            def highlight_exit_velo_1(row):
-                                styles = [''] * len(row)
-                                # Avg Exit Velocity > 100 mph
-                                if row['Avg EV'] > 100:
-                                    styles[2] = 'font-weight: bold'
-                                # Max Exit Velocity > 100 mph
-                                if row['Max EV'] > 100:
-                                    styles[3] = 'font-weight: bold'
-                                return styles
-                            
-                            # Format hard hit % back to string after highlighting check
-                            display_exit_df['Hard Hit %'] = display_exit_df['Hard Hit %'].astype(str) + '%'
+                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1).astype(str) + '%'
                             
                             st.dataframe(
-                                display_exit_df.style.apply(highlight_exit_velo_1, axis=1),
+                                display_exit_df,
                                 width='stretch',
                                 hide_index=True
                             )
@@ -411,32 +365,13 @@ if search_clicked:
                             fig.update_layout(height=600, showlegend=False)
                             st.plotly_chart(fig, width='stretch')
                             
-                            # Performance table with highlighting
+                            # Performance table
                             display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
                             display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
-                            
-                            # Format barrel rate as percentage
-                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1)
-                            
-                            # Apply conditional formatting with green highlighting
-                            def highlight_excellent_stats_2(row):
-                                styles = [''] * len(row)
-                                # ISO > 0.268
-                                if row['ISO'] > 0.268:
-                                    styles[4] = 'font-weight: bold'
-                                # Barrel Rate > 12.5%
-                                if row['Barrel Rate'] > 12.5:
-                                    styles[5] = 'font-weight: bold'
-                                # HR > 4
-                                if row['HR'] > 4:
-                                    styles[6] = 'font-weight: bold'
-                                return styles
-                            
-                            # Format barrel rate back to string after highlighting check
-                            display_df['Barrel Rate'] = display_df['Barrel Rate'].astype(str) + '%'
+                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1).astype(str) + '%'
                             
                             st.dataframe(
-                                display_df.style.apply(highlight_excellent_stats_2, axis=1),
+                                display_df,
                                 width='stretch',
                                 hide_index=True
                             )
@@ -464,174 +399,20 @@ if search_clicked:
                             st.plotly_chart(fig, width='stretch')
                         
                         with col2:
-                            # Exit velocity table with highlighting
+                            # Exit velocity table
                             display_exit_df = exit_velo_data[['pitch_name', 'contact_events', 'avg_exit_velo', 'max_exit_velo', 'hard_hit_rate']].copy()
                             display_exit_df.columns = ['Pitch Type', 'Contact', 'Avg EV', 'Max EV', 'Hard Hit %']
                             display_exit_df['Avg EV'] = display_exit_df['Avg EV'].round(1)
                             display_exit_df['Max EV'] = display_exit_df['Max EV'].round(1)
-                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1)
-                            
-                            # Apply conditional formatting for exit velocity
-                            def highlight_exit_velo_2(row):
-                                styles = [''] * len(row)
-                                # Avg Exit Velocity > 100 mph
-                                if row['Avg EV'] > 100:
-                                    styles[2] = 'font-weight: bold'
-                                # Max Exit Velocity > 100 mph
-                                if row['Max EV'] > 100:
-                                    styles[3] = 'font-weight: bold'
-                                return styles
-                            
-                            # Format hard hit % back to string after highlighting check
-                            display_exit_df['Hard Hit %'] = display_exit_df['Hard Hit %'].astype(str) + '%'
+                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1).astype(str) + '%'
                             
                             st.dataframe(
-                                display_exit_df.style.apply(highlight_exit_velo_2, axis=1),
+                                display_exit_df,
                                 width='stretch',
                                 hide_index=True
                             )
                     else:
                         st.info("No exit velocity data available for contact events")
-            
-            elif analysis_type == "Team vs Pitcher":
-                if pitcher_info is None:
-                    st.error("Pitcher information not found")
-                    st.stop()
-                
-                st.header(f"🏟️ {team_abbreviation} vs {pitcher_info['name']}")
-                st.subheader(f"Date Range: {start_date} to {end_date}")
-                
-                # Load pitcher data to show pitch mix
-                pitcher_data = data_loader.get_pitcher_data(pitcher_info['id'], start_date, end_date)
-                
-                # Show pitcher's arsenal
-                if pitcher_data is not None and len(pitcher_data) > 0:
-                    st.subheader(f"🎯 {pitcher_info['name']}'s Pitch Arsenal")
-                    pitch_mix = metrics_calc.calculate_pitch_mix(pitcher_data)
-                    
-                    if not pitch_mix.empty:
-                        col1, col2, col3, col4 = st.columns(4)
-                        cols = [col1, col2, col3, col4]
-                        
-                        for i, (_, row) in enumerate(pitch_mix.iterrows()):
-                            with cols[i % 4]:
-                                st.metric(
-                                    get_pitch_type_name(row['pitch_type']),
-                                    f"{row['percentage']:.1f}%"
-                                )
-                    else:
-                        st.info("No pitch mix data available for this pitcher")
-                
-                # Load team vs pitcher data  
-                team_data = data_loader.get_team_vs_pitcher_data(team_abbreviation, pitcher_info['id'], start_date, end_date)
-                
-                if team_data is None or len(team_data) == 0:
-                    st.warning(f"No data found for {team_abbreviation} vs {pitcher_info['name']} in the specified date range.")
-                else:
-                    # Get individual batter stats
-                    individual_stats = []
-                    for batter_id in team_data['batter'].unique():
-                        batter_data = team_data[team_data['batter'] == batter_id]
-                        events_data = batter_data[batter_data['events'].notna()]
-                        
-                        if len(events_data) >= 1:  # Show all players with at least 1 plate appearance
-                            batter_metrics = metrics_calc.calculate_batting_metrics(batter_data)
-                            
-                            # Get batter name
-                            batter_name = "Unknown"
-                            if not batter_data.empty and 'player_name' in batter_data.columns:
-                                batter_name = batter_data['player_name'].iloc[0]
-                            
-                            # Calculate exit velocity if available
-                            contact_data = batter_data[batter_data['launch_speed'].notna()]
-                            avg_exit_velo = contact_data['launch_speed'].mean() if not contact_data.empty else 0
-                            
-                            individual_stats.append({
-                                'Player': batter_name,
-                                'PA': len(events_data),
-                                'AVG': batter_metrics['avg'],
-                                'SLG': batter_metrics['slg'],
-                                'ISO': batter_metrics['iso'],
-                                'OPS': batter_metrics['ops'],
-                                'Barrel Rate': batter_metrics['barrel_rate'],
-                                'HR': int(batter_metrics['home_runs']),
-                                'Avg EV': avg_exit_velo
-                            })
-                    
-                    if individual_stats:
-                        import pandas as pd
-                        individual_df = pd.DataFrame(individual_stats)
-                        individual_df = individual_df.sort_values('PA', ascending=False)
-                        
-                        st.subheader(f"👥 {team_abbreviation} Individual vs {pitcher_info['name']}")
-                        st.write(f"**{len(individual_df)} players** have faced {pitcher_info['name']} in this date range")
-                        
-                        # Format and highlight individual stats
-                        display_individual = individual_df.copy()
-                        
-                        # Convert barrel rate to percentage and format exit velocity
-                        display_individual['Barrel Rate'] = (display_individual['Barrel Rate'] * 100).round(1)
-                        display_individual['Avg EV'] = display_individual['Avg EV'].round(1)
-                        
-                        # Apply highlighting function that works with numeric data
-                        def highlight_individual_stats(row):
-                            styles = [''] * len(row)
-                            try:
-                                # ISO > 0.268
-                                if row['ISO'] > 0.268:
-                                    styles[4] = 'font-weight: bold'
-                                # OPS > 0.900
-                                if row['OPS'] > 0.900:
-                                    styles[5] = 'font-weight: bold'
-                                # Barrel Rate > 12.5% (already converted to percentage)
-                                if row['Barrel Rate'] > 12.5:
-                                    styles[6] = 'font-weight: bold'
-                                # HR > 0 (any home runs)
-                                if row['HR'] > 0:
-                                    styles[7] = 'font-weight: bold'
-                                # Exit velocity > 100 mph
-                                if row['Avg EV'] > 100:
-                                    styles[8] = 'font-weight: bold'
-                            except:
-                                pass  # Skip highlighting if comparison fails
-                            return styles
-                        
-                        # Format values for display after highlighting
-                        display_individual['Barrel Rate'] = display_individual['Barrel Rate'].astype(str) + '%'
-                        display_individual.loc[display_individual['Avg EV'] == 0, 'Avg EV'] = '-'
-                        display_individual.loc[display_individual['Avg EV'] != '-', 'Avg EV'] = display_individual.loc[display_individual['Avg EV'] != '-', 'Avg EV'].astype(str)
-                        
-                        # Create a separate numeric copy for highlighting
-                        numeric_df = individual_df.copy()
-                        numeric_df['Barrel Rate'] = (numeric_df['Barrel Rate'] * 100).round(1)
-                        numeric_df['Avg EV'] = numeric_df['Avg EV'].round(1)
-                        
-                        # Apply styling to the numeric version but display the formatted version
-                        styled_display = numeric_df.style.apply(highlight_individual_stats, axis=1)
-                        styled_display = styled_display.format({
-                            'Barrel Rate': lambda x: f"{x:.1f}%",
-                            'Avg EV': lambda x: '-' if x == 0 else f"{x:.1f}"
-                        })
-                        
-                        st.dataframe(
-                            styled_display,
-                            width='stretch',
-                            hide_index=True
-                        )
-                        
-                        # Summary stats
-                        col1, col2, col3 = st.columns(3)
-                        with col1:
-                            total_pa = individual_df['PA'].sum()
-                            st.metric("Total Plate Appearances", total_pa)
-                        with col2:
-                            total_hrs = individual_df['HR'].sum()
-                            st.metric("Total Home Runs", int(total_hrs))
-                        with col3:
-                            players_with_hits = len(individual_df[individual_df['AVG'] > 0])
-                            st.metric("Players with Hits", players_with_hits)
-                    else:
-                        st.info(f"No {team_abbreviation} batters found against {pitcher_info['name']} in this date range")
             
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
