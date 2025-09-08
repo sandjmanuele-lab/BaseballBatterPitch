@@ -888,168 +888,134 @@ if search_clicked:
                 
                 st.info(f"📊 **Focus Analysis**: How {team_name} batters perform against {', '.join([get_pitch_type_name(pt) for pt in top_pitches])}")
                 
-                # Analyze each batter on the team with detailed pitch breakdown
+                # Analyze each batter on the team using actual head-to-head matchup data
                 team_results = []
-                detailed_pitch_results = []
                 
-                with st.spinner("Analyzing team batters..."):
+                with st.spinner("Analyzing team batters vs specific pitcher..."):
                     for player in team_roster:
                         batter_id = player['id']
                         batter_name = player['name']
                         position = player['position']
                         
                         try:
-                            # Get batter data against pitcher's handedness
-                            batter_data = data_loader.get_batter_data(batter_id, start_date, end_date)
+                            # Get actual head-to-head matchup data (same as individual batter vs pitcher analysis)
+                            batter_vs_pitches, actual_pitcher_mix, actual_pitcher_handedness = data_loader.get_batter_vs_pitch_mix(
+                                batter_id, pitcher_info['id'], start_date, end_date
+                            )
                             
-                            if batter_data is not None and not batter_data.empty:
-                                # Filter for pitcher handedness and top pitch types
-                                filtered_data = batter_data[batter_data['pitch_type'].isin(top_pitches)]
-                                if pitcher_handedness and 'p_throws' in filtered_data.columns:
-                                    filtered_data = filtered_data[filtered_data['p_throws'] == pitcher_handedness]
+                            if batter_vs_pitches is not None and len(batter_vs_pitches) >= 5:  # Minimum sample size
+                                # Calculate overall metrics against this specific pitcher
+                                overall_metrics = metrics_calc.calculate_batter_metrics(batter_vs_pitches)
                                 
-                                if len(filtered_data) >= 5:  # Minimum sample size
-                                    # Calculate metrics for top pitches only
-                                    metrics = metrics_calc.calculate_batter_metrics(filtered_data)
-                                    
-                                    # Calculate performance by specific pitch type
-                                    pitch_performance = metrics_calc.calculate_performance_by_pitch_type(filtered_data)
-                                    if not pitch_performance.empty:
-                                        # Store individual pitch performance for detailed breakdown
-                                        for _, pitch_row in pitch_performance.iterrows():
-                                            if pitch_row['pitch_type'] in top_pitches and pitch_row['pitches'] >= 3:
-                                                detailed_pitch_results.append({
-                                                    'Player': batter_name,
-                                                    'Position': position,
-                                                    'Pitch Type': get_pitch_type_name(pitch_row['pitch_type']),
-                                                    'Pitches': int(pitch_row['pitches']),
-                                                    'AVG': pitch_row['avg'],
-                                                    'SLG': pitch_row['slg'],
-                                                    'ISO': pitch_row['iso'],
-                                                    'Barrel Rate': pitch_row['barrel_rate'],
-                                                    'HR': int(pitch_row['home_runs']),
-                                                    'Exit Velo': pitch_row.get('avg_exit_velocity', 0)
-                                                })
-                                        
-                                        # Calculate weighted averages for summary table
-                                        top_pitch_performance = pitch_performance[pitch_performance['pitch_type'].isin(top_pitches)]
-                                        
-                                        if not top_pitch_performance.empty:
-                                            total_pitches = top_pitch_performance['pitches'].sum()
-                                            weighted_avg = (top_pitch_performance['avg'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
-                                            weighted_slg = (top_pitch_performance['slg'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
-                                            weighted_iso = (top_pitch_performance['iso'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
-                                            weighted_barrel_rate = (top_pitch_performance['barrel_rate'] * top_pitch_performance['pitches']).sum() / total_pitches if total_pitches > 0 else 0
-                                            total_hr = top_pitch_performance['home_runs'].sum()
-                                            
-                                            # Count how many different pitch types this batter has faced
-                                            pitch_types_faced = len(top_pitch_performance)
-                                            
-                                            team_results.append({
-                                                'Player': batter_name,
-                                                'Position': position,
-                                                'Pitch Types': pitch_types_faced,
-                                                'Total Pitches': int(total_pitches),
-                                                'AVG': weighted_avg,
-                                                'SLG': weighted_slg,
-                                                'ISO': weighted_iso,
-                                                'Barrel Rate': weighted_barrel_rate,
-                                                'HR': int(total_hr)
-                                            })
+                                # Calculate performance by pitch type (actual matchup data)
+                                pitch_performance = metrics_calc.calculate_performance_by_pitch_type(batter_vs_pitches)
+                                
+                                # Store results similar to individual batter vs pitcher analysis
+                                team_results.append({
+                                    'Player': batter_name,
+                                    'Position': position,
+                                    'Pitches': len(batter_vs_pitches),
+                                    'AVG': overall_metrics['avg'],
+                                    'SLG': overall_metrics['slg'],
+                                    'ISO': overall_metrics['iso'],
+                                    'OBP': overall_metrics['obp'],
+                                    'OPS': overall_metrics['slg'] + overall_metrics['obp'],
+                                    'Barrel Rate': overall_metrics['barrel_rate'],
+                                    'HR': int(overall_metrics['home_runs']),
+                                    'Hard Hit Rate': overall_metrics['hard_hit_rate'],
+                                    'Avg Exit Velo': overall_metrics['avg_exit_velo'],
+                                    'pitch_performance': pitch_performance  # Store for detailed breakdown
+                                })
                         except Exception as e:
-                            # Skip players with errors (likely no data)
+                            # Skip players with errors (likely no data or insufficient matchups)
                             continue
                 
-                # Display results with enhanced pitch mix focus
+                # Display results similar to individual batter vs pitcher analysis
                 if team_results:
-                    # Summary table
-                    st.subheader(f"⚡ {team_name} Overall Performance vs {pitcher_info['name']}")
+                    st.subheader(f"⚡ {team_name} Head-to-Head vs {pitcher_info['name']}")
+                    st.info("Showing actual matchup data between each team batter and this specific pitcher")
                     
+                    # Prepare main summary table (excluding pitch_performance column for display)
                     team_df = pd.DataFrame(team_results)
-                    team_df = team_df.sort_values('AVG', ascending=False)
+                    display_columns = ['Player', 'Position', 'Pitches', 'AVG', 'SLG', 'ISO', 'OBP', 'OPS', 'Barrel Rate', 'HR', 'Hard Hit Rate', 'Avg Exit Velo']
+                    main_display_df = team_df[display_columns].copy()
+                    main_display_df = main_display_df.sort_values('OPS', ascending=False)
                     
-                    # Format the display
-                    display_team_df = team_df.copy()
-                    display_team_df['AVG'] = display_team_df['AVG'].apply(lambda x: f"**{x:.3f}**" if x > 0.300 else f"{x:.3f}")
-                    display_team_df['SLG'] = display_team_df['SLG'].apply(lambda x: f"**{x:.3f}**" if x > 0.500 else f"{x:.3f}")
-                    display_team_df['ISO'] = display_team_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
-                    display_team_df['Barrel Rate'] = display_team_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
-                    display_team_df['HR'] = display_team_df['HR'].apply(lambda x: f"**{x}**" if x > 2 else str(x))
+                    # Format the display with bold highlighting
+                    main_display_df['AVG'] = main_display_df['AVG'].apply(lambda x: f"**{x:.3f}**" if x > 0.300 else f"{x:.3f}")
+                    main_display_df['SLG'] = main_display_df['SLG'].apply(lambda x: f"**{x:.3f}**" if x > 0.500 else f"{x:.3f}")
+                    main_display_df['ISO'] = main_display_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
+                    main_display_df['OBP'] = main_display_df['OBP'].apply(lambda x: f"**{x:.3f}**" if x > 0.350 else f"{x:.3f}")
+                    main_display_df['OPS'] = main_display_df['OPS'].apply(lambda x: f"**{x:.3f}**" if x > 0.850 else f"{x:.3f}")
+                    main_display_df['Barrel Rate'] = main_display_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
+                    main_display_df['HR'] = main_display_df['HR'].apply(lambda x: f"**{x}**" if x > 1 else str(x))
+                    main_display_df['Hard Hit Rate'] = main_display_df['Hard Hit Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 40 else f"{(x * 100):.1f}%")
+                    main_display_df['Avg Exit Velo'] = main_display_df['Avg Exit Velo'].apply(lambda x: f"**{x:.1f}**" if x > 90 else f"{x:.1f}" if x > 0 else "N/A")
                     
                     st.dataframe(
-                        display_team_df,
+                        main_display_df,
                         width='stretch',
                         hide_index=True
                     )
                     
-                    # Detailed pitch-by-pitch breakdown
-                    if detailed_pitch_results:
-                        st.subheader(f"🎯 Detailed Performance by Pitch Type")
-                        st.write(f"**Breaking down how each {team_name} batter performs against specific pitch types**")
-                        
-                        detailed_df = pd.DataFrame(detailed_pitch_results)
-                        detailed_df = detailed_df.sort_values(['Player', 'Pitches'], ascending=[True, False])
-                        
-                        # Format detailed breakdown
-                        display_detailed_df = detailed_df.copy()
-                        display_detailed_df['AVG'] = display_detailed_df['AVG'].apply(lambda x: f"**{x:.3f}**" if x > 0.300 else f"{x:.3f}")
-                        display_detailed_df['SLG'] = display_detailed_df['SLG'].apply(lambda x: f"**{x:.3f}**" if x > 0.500 else f"{x:.3f}")
-                        display_detailed_df['ISO'] = display_detailed_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
-                        display_detailed_df['Barrel Rate'] = display_detailed_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
-                        display_detailed_df['Exit Velo'] = display_detailed_df['Exit Velo'].apply(lambda x: f"**{x:.1f}**" if x > 95 else f"{x:.1f}" if x > 0 else "N/A")
-                        display_detailed_df['HR'] = display_detailed_df['HR'].apply(lambda x: f"**{x}**" if x > 1 else str(x))
-                        
-                        st.dataframe(
-                            display_detailed_df,
-                            width='stretch',
-                            hide_index=True
-                        )
-                        
-                        # Create performance visualization by pitch type
-                        if len(detailed_df) > 0:
-                            st.subheader("📊 Team Performance by Pitch Type")
-                            
-                            # Aggregate performance by pitch type
-                            pitch_agg = detailed_df.groupby('Pitch Type').agg({
-                                'AVG': 'mean',
-                                'SLG': 'mean',
-                                'Pitches': 'sum',
-                                'HR': 'sum'
-                            }).reset_index()
-                            
-                            col1, col2 = st.columns(2)
-                            
-                            with col1:
-                                # Average performance by pitch type
-                                fig_avg = px.bar(
-                                    pitch_agg,
-                                    x='Pitch Type',
-                                    y='AVG',
-                                    title=f"{team_name} Batting Average by Pitch Type",
-                                    text='AVG'
-                                )
-                                fig_avg.update_traces(texttemplate='%{text:.3f}', textposition='outside')
-                                fig_avg.update_layout(yaxis_title="Batting Average")
-                                st.plotly_chart(fig_avg, use_container_width=True)
-                            
-                            with col2:
-                                # Home runs by pitch type
-                                fig_hr = px.bar(
-                                    pitch_agg,
-                                    x='Pitch Type',
-                                    y='HR',
-                                    title=f"{team_name} Home Runs by Pitch Type",
-                                    text='HR'
-                                )
-                                fig_hr.update_traces(texttemplate='%{text}', textposition='outside')
-                                fig_hr.update_layout(yaxis_title="Total Home Runs")
-                                st.plotly_chart(fig_hr, use_container_width=True)
+                    # Show detailed pitch type breakdown for players with multiple pitch types faced
+                    players_with_pitch_data = [result for result in team_results if not result['pitch_performance'].empty]
                     
-                    st.caption(f"📈 **Analysis Summary**: {len(team_results)} batters with sufficient overall data • {len(detailed_pitch_results)} individual pitch type matchups")
-                    st.caption("**Bold formatting**: AVG >.300, SLG >.500, ISO >.268, Barrel Rate >12.5%, Exit Velo >95 mph, HR >1-2")
+                    if players_with_pitch_data:
+                        st.subheader(f"🎯 Detailed Matchup Breakdown by Pitch Type")
+                        
+                        # Create expandable sections for each player
+                        for result in players_with_pitch_data:
+                            player_name = result['Player']
+                            pitch_performance = result['pitch_performance']
+                            
+                            # Only show if they faced multiple pitch types or significant data
+                            if len(pitch_performance) > 1 or pitch_performance['pitches'].sum() >= 10:
+                                with st.expander(f"📊 {player_name} vs {pitcher_info['name']} - Pitch Breakdown"):
+                                    # Format pitch performance similar to individual analysis
+                                    display_pitch_df = pitch_performance[['pitch_type', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
+                                    display_pitch_df['pitch_type'] = display_pitch_df['pitch_type'].apply(get_pitch_type_name)
+                                    display_pitch_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
+                                    
+                                    # Add weighted average row
+                                    total_pitches = display_pitch_df['Pitches'].sum()
+                                    if total_pitches > 0:
+                                        weighted_avg = (display_pitch_df['AVG'] * display_pitch_df['Pitches']).sum() / total_pitches
+                                        weighted_slg = (display_pitch_df['SLG'] * display_pitch_df['Pitches']).sum() / total_pitches
+                                        weighted_iso = (display_pitch_df['ISO'] * display_pitch_df['Pitches']).sum() / total_pitches
+                                        weighted_barrel_rate = (display_pitch_df['Barrel Rate'] * display_pitch_df['Pitches']).sum() / total_pitches
+                                        total_hr = display_pitch_df['HR'].sum()
+                                        
+                                        avg_row = {
+                                            'Pitch Type': 'OVERALL',
+                                            'Pitches': total_pitches,
+                                            'AVG': weighted_avg,
+                                            'SLG': weighted_slg,
+                                            'ISO': weighted_iso,
+                                            'Barrel Rate': weighted_barrel_rate,
+                                            'HR': total_hr
+                                        }
+                                        display_pitch_df = pd.concat([display_pitch_df, pd.DataFrame([avg_row])], ignore_index=True)
+                                    
+                                    # Format with highlighting
+                                    display_pitch_df['AVG'] = display_pitch_df['AVG'].apply(lambda x: f"**{x:.3f}**" if x > 0.300 else f"{x:.3f}")
+                                    display_pitch_df['SLG'] = display_pitch_df['SLG'].apply(lambda x: f"**{x:.3f}**" if x > 0.500 else f"{x:.3f}")
+                                    display_pitch_df['ISO'] = display_pitch_df['ISO'].apply(lambda x: f"**{x:.3f}**" if x > 0.268 else f"{x:.3f}")
+                                    display_pitch_df['Barrel Rate'] = display_pitch_df['Barrel Rate'].apply(lambda x: f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%")
+                                    display_pitch_df['HR'] = display_pitch_df['HR'].apply(lambda x: f"**{int(x)}**" if x > 2 else str(int(x)))
+                                    
+                                    st.dataframe(
+                                        display_pitch_df,
+                                        width='stretch',
+                                        hide_index=True
+                                    )
+                    
+                    st.caption(f"📈 **Head-to-Head Analysis**: {len(team_results)} batters with actual matchup data vs {pitcher_info['name']} (minimum 5 pitches)")
+                    st.caption("**Bold formatting**: AVG >.300, SLG >.500, ISO >.268, OBP >.350, OPS >.850, Barrel Rate >12.5%, Hard Hit >40%, Exit Velo >90 mph")
                 else:
-                    st.warning("No batters found with sufficient data against this pitcher's top pitches")
-                    st.info("Try expanding the date range or selecting a different pitcher")
+                    st.warning(f"No {team_name} batters found with sufficient head-to-head data against {pitcher_info['name']}")
+                    st.info("This means there are no recorded matchups between this team's batters and this pitcher in the selected date range.")
+                    st.info("Try expanding the date range or selecting a different pitcher with more recent activity.")
 
             else:  # Pitcher vs All Batters
                 if pitcher_info is None:
