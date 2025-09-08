@@ -229,13 +229,32 @@ if search_clicked:
                         if not pitch_performance.empty:
                             pitch_performance['pitch_name'] = pitch_performance['pitch_type'].apply(get_pitch_type_name)
                             
-                            # Create performance table
-                            display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate']].copy()
-                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate']
-                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1).astype(str) + '%'
+                            # Create performance table with home runs
+                            display_df = pitch_performance[['pitch_name', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
+                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
+                            
+                            # Format barrel rate as percentage
+                            display_df['Barrel Rate'] = (display_df['Barrel Rate'] * 100).round(1)
+                            
+                            # Apply conditional formatting with green highlighting
+                            def highlight_excellent_stats(row):
+                                styles = [''] * len(row)
+                                # ISO > 0.268
+                                if row['ISO'] > 0.268:
+                                    styles[4] = 'background-color: lightgreen'
+                                # Barrel Rate > 12.5%
+                                if row['Barrel Rate'] > 12.5:
+                                    styles[5] = 'background-color: lightgreen'
+                                # HR > 4
+                                if row['HR'] > 4:
+                                    styles[6] = 'background-color: lightgreen'
+                                return styles
+                            
+                            # Format barrel rate back to string after highlighting check
+                            display_df['Barrel Rate'] = display_df['Barrel Rate'].astype(str) + '%'
                             
                             st.dataframe(
-                                display_df,
+                                display_df.style.apply(highlight_excellent_stats, axis=1),
                                 width='stretch',
                                 hide_index=True
                             )
@@ -263,15 +282,29 @@ if search_clicked:
                             st.plotly_chart(fig, width='stretch')
                         
                         with col2:
-                            # Exit velocity table
+                            # Exit velocity table with highlighting
                             display_exit_df = exit_velo_data[['pitch_name', 'contact_events', 'avg_exit_velo', 'max_exit_velo', 'hard_hit_rate']].copy()
                             display_exit_df.columns = ['Pitch Type', 'Contact', 'Avg EV', 'Max EV', 'Hard Hit %']
                             display_exit_df['Avg EV'] = display_exit_df['Avg EV'].round(1)
                             display_exit_df['Max EV'] = display_exit_df['Max EV'].round(1)
-                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1).astype(str) + '%'
+                            display_exit_df['Hard Hit %'] = (display_exit_df['Hard Hit %'] * 100).round(1)
+                            
+                            # Apply conditional formatting for exit velocity
+                            def highlight_exit_velo_1(row):
+                                styles = [''] * len(row)
+                                # Avg Exit Velocity > 100 mph
+                                if row['Avg EV'] > 100:
+                                    styles[2] = 'background-color: lightgreen'
+                                # Max Exit Velocity > 100 mph
+                                if row['Max EV'] > 100:
+                                    styles[3] = 'background-color: lightgreen'
+                                return styles
+                            
+                            # Format hard hit % back to string after highlighting check
+                            display_exit_df['Hard Hit %'] = display_exit_df['Hard Hit %'].astype(str) + '%'
                             
                             st.dataframe(
-                                display_exit_df,
+                                display_exit_df.style.apply(highlight_exit_velo_1, axis=1),
                                 width='stretch',
                                 hide_index=True
                             )
