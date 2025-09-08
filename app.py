@@ -4,7 +4,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import numpy as np
-from datetime import datetime, date
+from datetime import date, timedelta, datetime
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -83,21 +83,43 @@ st.markdown("Analyze detailed matchup data with pitch mix and advanced offensive
 st.sidebar.header("Search Parameters")
 
 # Date range selection
-st.sidebar.subheader("Season")
-current_year = datetime.now().year
-season_option = st.sidebar.selectbox(
-    "Select Season",
-    ["Current Season (2025)", "Last Season (2024)"],
-    index=0  # Default to current season
+st.sidebar.subheader("Date Range")
+
+# Recent days filter option
+use_recent_days = st.sidebar.checkbox(
+    "🕒 Use Recent Days Filter",
+    value=False,
+    help="Override season selection with recent X days of data"
 )
 
-# Set dates based on season selection
-if "2025" in season_option:
-    start_date = date(2025, 3, 27)  # 2025 MLB season start
+if use_recent_days:
+    recent_days = st.sidebar.selectbox(
+        "Show Last X Days",
+        [5, 10, 20, 25, 45],
+        index=2  # Default to 20 days
+    )
+    # Calculate dates based on recent days
     end_date = date.today()
-else:  # 2024 season
-    start_date = date(2024, 3, 28)
-    end_date = date(2024, 10, 31)
+    start_date = end_date - timedelta(days=recent_days)
+    
+    st.sidebar.info(f"📅 Analyzing data from {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')} ({recent_days} days)")
+    
+else:
+    # Season selection for date ranges
+    current_year = datetime.now().year
+    season_option = st.sidebar.selectbox(
+        "Select Season",
+        ["Current Season (2025)", "Last Season (2024)"],
+        index=0  # Default to current season
+    )
+
+    # Set dates based on season selection
+    if "2025" in season_option:
+        start_date = date(2025, 3, 27)  # 2025 MLB season start
+        end_date = date.today()
+    else:  # 2024 season
+        start_date = date(2024, 3, 28)
+        end_date = date(2024, 10, 31)
 
 # Initialize search history in session state
 if 'batter_history' not in st.session_state:
