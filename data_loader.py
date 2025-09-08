@@ -287,11 +287,14 @@ class DataLoader:
             if not text_content:
                 return {}
             
-            # Parse daily lineups from the content
+            # Parse daily lineups from the content using the actual rotowire format
             lineups = {}
             
-            # Common MLB team abbreviations that might appear in lineups
-            team_abbrevs = {
+            # Look for lineup patterns in the HTML-extracted text
+            lines = text_content.split('\n')
+            
+            # Team abbreviation mapping
+            team_mapping = {
                 'ARI': 'Arizona Diamondbacks', 'ATL': 'Atlanta Braves', 'BAL': 'Baltimore Orioles',
                 'BOS': 'Boston Red Sox', 'CHC': 'Chicago Cubs', 'CWS': 'Chicago White Sox',
                 'CIN': 'Cincinnati Reds', 'CLE': 'Cleveland Guardians', 'COL': 'Colorado Rockies',
@@ -304,88 +307,71 @@ class DataLoader:
                 'TEX': 'Texas Rangers', 'TOR': 'Toronto Blue Jays', 'WSH': 'Washington Nationals'
             }
             
-            lines = text_content.split('\n')
-            current_team = None
-            current_lineup = []
+            # Track current game state
+            current_teams = []
+            current_lineups = {}
             
-            # Common MLB first names for validation
-            common_first_names = {
-                'aaron', 'adam', 'adrian', 'albert', 'alex', 'andrew', 'anthony', 'austin', 'brandon', 
-                'brian', 'carlos', 'christian', 'christopher', 'corey', 'daniel', 'david', 'derek',
-                'dominic', 'eduardo', 'edwin', 'eric', 'fernando', 'francisco', 'garrett', 'george',
-                'giovanni', 'hunter', 'jacob', 'jake', 'james', 'jason', 'jesus', 'joey', 'john',
-                'jonathan', 'jordan', 'jose', 'josh', 'juan', 'justin', 'kevin', 'kyle', 'luis',
-                'marcus', 'mark', 'martin', 'matt', 'matthew', 'max', 'michael', 'miguel', 'mike',
-                'nathan', 'nelson', 'nick', 'omar', 'paul', 'pedro', 'rafael', 'richard', 'roberto',
-                'ronald', 'ryan', 'salvador', 'samuel', 'scott', 'steven', 'thomas', 'tim', 'tony',
-                'tyler', 'victor', 'vladimir', 'william', 'mookie', 'ozzie', 'yordan', 'gleyber',
-                'giancarlo', 'freddie', 'jazz', 'chas', 'bryce', 'manny', 'fernando', 'julio'
-            }
+            # Common positions that indicate lineup entries
+            positions = ['LF', 'CF', 'RF', 'DH', '1B', '2B', '3B', 'SS', 'C']
             
-            for line in lines:
+            for i, line in enumerate(lines):
                 line = line.strip()
                 if not line:
                     continue
                 
-                # Look for team names or abbreviations
-                for abbrev, full_name in team_abbrevs.items():
-                    if abbrev in line and (abbrev.lower() in line.lower() or full_name.lower() in line.lower()):
-                        # Save previous team's lineup if it exists
-                        if current_team and current_lineup:
-                            lineups[current_team] = current_lineup.copy()
-                        
-                        current_team = full_name
-                        current_lineup = []
-                        break
+                # Look for team abbreviations (isolated lines)
+                if line in team_mapping:
+                    if line not in current_teams:
+                        current_teams.append(line)
+                        current_lineups[line] = []
                 
-                # Look for player names in lineup format
-                if current_team and len(line) > 8 and len(line) < 60:
-                    words = line.split()
-                    if len(words) >= 2:
-                        # Check if line contains a batting order number (1-9)
-                        has_order_num = any(word.strip('.,()') in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] for word in words[:2])
+                # Look for player names with brackets (rotowire format: [Player Name])
+                if '[' in line and ']' in line:
+                    # Extract player name from brackets
+                    import re
+                    name_match = re.search(r'\[([^\]]+)\]', line)
+                    if name_match:
+                        player_name = name_match.group(1)
                         
-                        # Look for player name patterns
-                        name_words = []
-                        for word in words:
-                            clean_word = word.replace(',', '').replace('.', '').replace('(', '').replace(')', '').replace('1', '').replace('2', '').replace('3', '').replace('4', '').replace('5', '').replace('6', '').replace('7', '').replace('8', '').replace('9', '')
-                            
-                            if (clean_word.isalpha() and 
-                                len(clean_word) >= 2 and 
-                                clean_word.lower() not in ['vs', 'at', 'game', 'time', 'lineup', 'starting', 'probable', 'pitcher']):
-                                name_words.append(clean_word)
-                                
-                            if len(name_words) >= 3:  # Limit to avoid getting too much text
+                        # Clean up the name
+                        if '(' in player_name:
+                            player_name = player_name.split('(')[0].strip()
+                        
+                        # Look for position in the previous few lines
+                        found_position = None
+                        for j in range(max(0, i-3), i):
+                            prev_line = lines[j].strip()
+                            for pos in positions:
+                                if prev_line == pos or prev_line == f'- {pos}':
+                                    found_position = pos
+                                    break
+                            if found_position:
                                 break
                         
-                        # Validate potential player name
-                        if (len(name_words) >= 2 and 
-                            name_words[0].lower() in common_first_names and
-                            len(' '.join(name_words)) <= 25):
+                        # If we found a valid player name and position
+                        if (found_position and 
+                            len(player_name) >= 3 and 
+                            len(player_name) <= 30 and 
+                            not player_name.lower().startswith('http')):
                             
-                            player_name = ' '.join(name_words)
-                            
-                            # Avoid duplicates and add to lineup
-                            if player_name not in [p.get('name', '') for p in current_lineup]:
-                                batting_order = None
-                                for word in words[:2]:
-                                    clean_num = word.strip('.,()') 
-                                    if clean_num.isdigit() and 1 <= int(clean_num) <= 9:
-                                        batting_order = int(clean_num)
-                                        break
-                                
-                                current_lineup.append({
-                                    'name': player_name,
-                                    'order': batting_order or len(current_lineup) + 1,
-                                    'position': 'Unknown'  # Position detection could be added later
-                                })
-                                
-                                if len(current_lineup) >= 9:  # Standard lineup size
+                            # Find which team to assign this player to
+                            # Use the most recent team that doesn't have a full lineup yet
+                            for team_abbrev in reversed(current_teams):
+                                if len(current_lineups[team_abbrev]) < 9:
+                                    # Check for duplicates
+                                    if not any(p['name'] == player_name for p in current_lineups[team_abbrev]):
+                                        current_lineups[team_abbrev].append({
+                                            'name': player_name,
+                                            'position': found_position,
+                                            'order': len(current_lineups[team_abbrev]) + 1
+                                        })
                                     break
             
-            # Add the last team's lineup
-            if current_team and current_lineup:
-                lineups[current_team] = current_lineup
+            # Convert to final format using full team names
+            for team_abbrev, lineup in current_lineups.items():
+                if lineup and len(lineup) >= 3:  # Only include teams with reasonable lineup data
+                    full_team_name = team_mapping[team_abbrev]
+                    lineups[full_team_name] = lineup
             
             return lineups
             
