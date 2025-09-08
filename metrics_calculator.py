@@ -272,9 +272,10 @@ class MetricsCalculator:
                 metrics['flyball_rate'] = 0
                 metrics['hr_per_fb'] = 0
             
-            # Add sample sizes for context
+            # Add sample sizes and home runs for context
             metrics['total_pitches'] = total_pitches
             metrics['contact_events'] = len(contact_data)
+            metrics['home_runs'] = home_runs
             
             handedness_key = 'LHB' if handedness == 'L' else 'RHB'
             results[handedness_key] = metrics

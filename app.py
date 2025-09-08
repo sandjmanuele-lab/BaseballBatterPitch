@@ -232,6 +232,11 @@ if search_clicked:
                                             ev_val = f"**{ev_val}**"
                                         st.metric("Avg Exit Velocity", ev_val)
                                         
+                                        hr_val = f"{int(lhb_metrics['home_runs'])}"
+                                        if lhb_metrics['home_runs'] > 4:
+                                            hr_val = f"**{hr_val}**"
+                                        st.metric("Home Runs Given Up", hr_val)
+                                        
                                         hr9_val = f"{lhb_metrics['hr_per_9']:.2f}"
                                         if lhb_metrics['hr_per_9'] > 1.5:
                                             hr9_val = f"**{hr9_val}**"
@@ -276,6 +281,11 @@ if search_clicked:
                                         if rhb_metrics['avg_exit_velo'] > 90:
                                             ev_val = f"**{ev_val}**"
                                         st.metric("Avg Exit Velocity", ev_val)
+                                        
+                                        hr_val = f"{int(rhb_metrics['home_runs'])}"
+                                        if rhb_metrics['home_runs'] > 4:
+                                            hr_val = f"**{hr_val}**"
+                                        st.metric("Home Runs Given Up", hr_val)
                                         
                                         hr9_val = f"{rhb_metrics['hr_per_9']:.2f}"
                                         if rhb_metrics['hr_per_9'] > 1.5:
