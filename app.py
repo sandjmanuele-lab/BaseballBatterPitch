@@ -211,12 +211,80 @@ if search_clicked:
                             st.metric("Total Pitches", len(batter_vs_pitches))
                     
                     with col2:
-                        st.subheader("🎯 Pitcher's Typical Arsenal")
-                        if pitcher_mix is not None and not pitcher_mix.empty:
+                        st.subheader("🎯 Pitcher's Arsenal vs Batter Handedness")
+                        
+                        # Get pitcher's performance split by batter handedness
+                        handedness_split, _ = data_loader.get_pitcher_vs_batter_handedness(
+                            pitcher_info['id'], start_date, end_date
+                        )
+                        
+                        if handedness_split and len(handedness_split) > 0:
+                            # Get batter handedness for context
+                            batter_handedness = data_loader.get_batter_handedness(batter_info['id'])
+                            if batter_handedness:
+                                handedness_text = "Left-handed" if batter_handedness == 'L' else "Right-handed"
+                                st.info(f"🥎 {batter_info['name']} is a {handedness_text} batter")
+                            
+                            # Create subplots for LHB vs RHB
+                            if 'LHB' in handedness_split and 'RHB' in handedness_split:
+                                fig = make_subplots(
+                                    rows=1, cols=2,
+                                    specs=[[{"type": "pie"}, {"type": "pie"}]],
+                                    subplot_titles=("vs Left-Handed Batters", "vs Right-Handed Batters")
+                                )
+                                
+                                # LHB pie chart
+                                lhb_data = handedness_split['LHB']
+                                if not lhb_data.empty:
+                                    fig.add_trace(
+                                        go.Pie(
+                                            values=lhb_data['percentage'],
+                                            labels=[get_pitch_type_name(pt) for pt in lhb_data['pitch_type']],
+                                            textposition='inside',
+                                            textinfo='percent+label',
+                                            name="vs LHB"
+                                        ),
+                                        row=1, col=1
+                                    )
+                                
+                                # RHB pie chart
+                                rhb_data = handedness_split['RHB']
+                                if not rhb_data.empty:
+                                    fig.add_trace(
+                                        go.Pie(
+                                            values=rhb_data['percentage'],
+                                            labels=[get_pitch_type_name(pt) for pt in rhb_data['pitch_type']],
+                                            textposition='inside',
+                                            textinfo='percent+label',
+                                            name="vs RHB"
+                                        ),
+                                        row=1, col=2
+                                    )
+                                
+                                fig.update_layout(height=400, showlegend=False)
+                                st.plotly_chart(fig, width='stretch')
+                            
+                            elif 'LHB' in handedness_split or 'RHB' in handedness_split:
+                                # Show single chart if only one handedness available
+                                handedness_key = 'LHB' if 'LHB' in handedness_split else 'RHB'
+                                handedness_label = "Left-Handed" if handedness_key == 'LHB' else "Right-Handed"
+                                data = handedness_split[handedness_key]
+                                
+                                fig = px.pie(
+                                    values=data['percentage'],
+                                    names=[get_pitch_type_name(pt) for pt in data['pitch_type']],
+                                    title=f"vs {handedness_label} Batters Only"
+                                )
+                                fig.update_traces(textposition='inside', textinfo='percent+label')
+                                st.plotly_chart(fig, width='stretch')
+                        
+                        elif pitcher_mix is not None and not pitcher_mix.empty:
+                            # Fallback to original display if handedness split not available
+                            st.info("Batter handedness data not available - showing overall arsenal")
                             fig = px.pie(
                                 values=pitcher_mix['percentage'],
                                 names=[get_pitch_type_name(pt) for pt in pitcher_mix['pitch_type']],
-                                title="Pitcher's Arsenal Usage"
+                                title="Pitcher's Overall Arsenal"
                             )
                             fig.update_traces(textposition='inside', textinfo='percent+label')
                             st.plotly_chart(fig, width='stretch')
