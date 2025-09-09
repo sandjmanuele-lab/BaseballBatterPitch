@@ -141,9 +141,9 @@ if multi_batter_mode:
     # Multi-batter input
     batter_names_input = st.sidebar.text_area(
         "Enter Batter Names (one per line)",
-        placeholder="Trout, Mike\nJudge, Aaron\nBetts, Mookie",
+        placeholder="Trout, Mike\nJudge, A\nBetts, Mookie",
         height=100,
-        help="Enter each batter name on a separate line using 'Last, First' format"
+        help="Enter each batter name on a separate line using 'Last, First' or 'Last, F' (first initial) format"
     )
     
     # Parse multiple batter names
@@ -166,7 +166,7 @@ else:
     if batter_selection == "Enter new batter name...":
         batter_name = st.sidebar.text_input(
             "Enter Batter (Last, First)",
-            placeholder="e.g., Trout, Mike",
+            placeholder="e.g., Trout, Mike or Judge, A",
             key="batter_input"
         )
     else:
@@ -192,7 +192,7 @@ pitcher_selection = st.sidebar.selectbox(
 if pitcher_selection == "Enter new pitcher name...":
     pitcher_name = st.sidebar.text_input(
         "Enter Pitcher (Last, First)",
-        placeholder="e.g., Cole, Gerrit",
+        placeholder="e.g., Cole, G or Cole, Gerrit",
         key="pitcher_input"
     )
 else:

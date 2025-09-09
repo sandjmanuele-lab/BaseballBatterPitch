@@ -97,7 +97,7 @@ class DataLoader:
         """
         Look up player ID and basic information
         Args:
-            name_input: String in format "Last, First" or "First Last"
+            name_input: String in format "Last, First", "Last, F" (first initial), or "First Last"
         Returns:
             Dict with player info or None if not found
         """
@@ -113,38 +113,86 @@ class DataLoader:
                 else:
                     raise ValueError("Invalid name format")
             
+            # Check if first name is just an initial (single letter)
+            is_first_initial = len(first_name) == 1
+            
             # Try pybaseball lookup first
             try:
-                players = pyb.playerid_lookup(last_name, first_name)
-                if not players.empty:
-                    # Get most recent player (highest mlb_played_last)
-                    active_players = players.dropna(subset=['key_mlbam'])
-                    if not active_players.empty:
-                        most_recent = active_players.loc[active_players['mlb_played_last'].idxmax()]
-                        return {
-                            'id': int(most_recent['key_mlbam']),
-                            'name': f"{most_recent['name_first']} {most_recent['name_last']}",
-                            'birth_year': most_recent.get('birth_year', ''),
-                            'mlb_debut': most_recent.get('mlb_played_first', ''),
-                            'last_year': most_recent.get('mlb_played_last', '')
-                        }
+                if is_first_initial:
+                    # For first initial, search broader and filter results
+                    # Search with wildcard-like behavior by trying common names starting with that letter
+                    all_matches = pyb.playerid_lookup(last_name, first_name)
+                    
+                    if all_matches.empty:
+                        # Try a broader search - get players with the last name and filter by first initial
+                        broader_search = pyb.playerid_lookup(last_name, "")
+                        if not broader_search.empty:
+                            # Filter by first initial
+                            matches = broader_search[broader_search['name_first'].str.upper().str.startswith(first_name.upper())]
+                            all_matches = matches
+                    
+                    if not all_matches.empty:
+                        # Get most recent active player matching the criteria
+                        active_players = all_matches.dropna(subset=['key_mlbam'])
+                        if not active_players.empty:
+                            # Sort by most recent year played and get the top match
+                            most_recent = active_players.loc[active_players['mlb_played_last'].idxmax()]
+                            return {
+                                'id': int(most_recent['key_mlbam']),
+                                'name': f"{most_recent['name_first']} {most_recent['name_last']}",
+                                'birth_year': most_recent.get('birth_year', ''),
+                                'mlb_debut': most_recent.get('mlb_played_first', ''),
+                                'last_year': most_recent.get('mlb_played_last', '')
+                            }
+                else:
+                    # Full first name search (original logic)
+                    players = pyb.playerid_lookup(last_name, first_name)
+                    if not players.empty:
+                        # Get most recent player (highest mlb_played_last)
+                        active_players = players.dropna(subset=['key_mlbam'])
+                        if not active_players.empty:
+                            most_recent = active_players.loc[active_players['mlb_played_last'].idxmax()]
+                            return {
+                                'id': int(most_recent['key_mlbam']),
+                                'name': f"{most_recent['name_first']} {most_recent['name_last']}",
+                                'birth_year': most_recent.get('birth_year', ''),
+                                'mlb_debut': most_recent.get('mlb_played_first', ''),
+                                'last_year': most_recent.get('mlb_played_last', '')
+                            }
             except Exception as e:
-                st.warning(f"pybaseball lookup failed: {str(e)}")
+                pass  # Continue to MLB Stats API fallback
             
             # Fallback to MLB Stats API
             try:
-                search_results = mlb.lookup_player(f"{first_name} {last_name}")
-                if search_results:
-                    player = search_results[0]  # Take first result
-                    return {
-                        'id': player['id'],
-                        'name': player['fullName'],
-                        'birth_year': player.get('birthDate', '')[:4] if player.get('birthDate') else '',
-                        'mlb_debut': '',
-                        'last_year': ''
-                    }
+                if is_first_initial:
+                    # For first initial, try to search and match
+                    search_results = mlb.lookup_player(last_name)
+                    if search_results:
+                        # Filter results by first initial
+                        for player in search_results:
+                            player_first_name = player.get('fullName', '').split()[0] if player.get('fullName') else ''
+                            if player_first_name.upper().startswith(first_name.upper()):
+                                return {
+                                    'id': player['id'],
+                                    'name': player['fullName'],
+                                    'birth_year': player.get('birthDate', '')[:4] if player.get('birthDate') else '',
+                                    'mlb_debut': '',
+                                    'last_year': ''
+                                }
+                else:
+                    # Full name search (original logic)
+                    search_results = mlb.lookup_player(f"{first_name} {last_name}")
+                    if search_results:
+                        player = search_results[0]  # Take first result
+                        return {
+                            'id': player['id'],
+                            'name': player['fullName'],
+                            'birth_year': player.get('birthDate', '')[:4] if player.get('birthDate') else '',
+                            'mlb_debut': '',
+                            'last_year': ''
+                        }
             except Exception as e:
-                st.warning(f"MLB Stats API lookup failed: {str(e)}")
+                pass  # Continue to return None
             
             return None
             
