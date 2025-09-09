@@ -833,7 +833,7 @@ if search_clicked:
                                 return f"**{(x * 100):.1f}%**" if (x * 100) > 12.5 else f"{(x * 100):.1f}%"
                             def format_hr(x): 
                                 if isinstance(x, str): return x
-                                return f"**{int(x)}**" if x > 4 else str(int(x))
+                                return f"**{x:.1f}**" if x > 4 else f"{x:.1f}"
                             def format_k(x): 
                                 if isinstance(x, str): return x
                                 return str(int(x))
