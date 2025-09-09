@@ -130,29 +130,56 @@ if 'pitcher_history' not in st.session_state:
 # Player search
 st.sidebar.subheader("Player Selection")
 
-# Batter search with history
-batter_options = ["Enter new batter name..."] + st.session_state.batter_history
-batter_selection = st.sidebar.selectbox(
-    "Batter Name",
-    options=batter_options,
-    key="batter_select"
+# Multi-batter search option
+multi_batter_mode = st.sidebar.checkbox(
+    "🔢 Multiple Batters Mode",
+    value=False,
+    help="Search multiple batters at once for comparison"
 )
 
-if batter_selection == "Enter new batter name...":
-    batter_name = st.sidebar.text_input(
-        "Enter Batter (Last, First)",
-        placeholder="e.g., Trout, Mike",
-        key="batter_input"
+if multi_batter_mode:
+    # Multi-batter input
+    batter_names_input = st.sidebar.text_area(
+        "Enter Batter Names (one per line)",
+        placeholder="Trout, Mike\nJudge, Aaron\nBetts, Mookie",
+        height=100,
+        help="Enter each batter name on a separate line using 'Last, First' format"
     )
+    
+    # Parse multiple batter names
+    if batter_names_input:
+        batter_names_list = [name.strip() for name in batter_names_input.split('\n') if name.strip()]
+        st.sidebar.info(f"Will analyze {len(batter_names_list)} batters")
+    else:
+        batter_names_list = []
+    
+    batter_name = None  # Single batter mode disabled
 else:
-    batter_name = batter_selection
-    # Show the selected name in a disabled input for clarity
-    st.sidebar.text_input(
-        "Selected Batter",
-        value=batter_name,
-        disabled=True,
-        key="batter_display"
+    # Single batter search with history
+    batter_options = ["Enter new batter name..."] + st.session_state.batter_history
+    batter_selection = st.sidebar.selectbox(
+        "Batter Name",
+        options=batter_options,
+        key="batter_select"
     )
+
+    if batter_selection == "Enter new batter name...":
+        batter_name = st.sidebar.text_input(
+            "Enter Batter (Last, First)",
+            placeholder="e.g., Trout, Mike",
+            key="batter_input"
+        )
+    else:
+        batter_name = batter_selection
+        # Show the selected name in a disabled input for clarity
+        st.sidebar.text_input(
+            "Selected Batter",
+            value=batter_name,
+            disabled=True,
+            key="batter_display"
+        )
+    
+    batter_names_list = []  # Multi-batter mode disabled
 
 # Pitcher search with history
 pitcher_options = ["Enter new pitcher name..."] + st.session_state.pitcher_history
@@ -254,16 +281,26 @@ search_clicked = st.sidebar.button("🔍 Analyze Matchup", type="primary")
 if search_clicked:
     # Validation based on analysis type
     if analysis_type == "Batter vs Specific Pitcher":
-        if not batter_name:
-            st.error("Please enter a batter name")
-            st.stop()
+        if multi_batter_mode:
+            if not batter_names_list:
+                st.error("Please enter batter names (one per line)")
+                st.stop()
+        else:
+            if not batter_name:
+                st.error("Please enter a batter name")
+                st.stop()
         if not pitcher_name:
             st.error("Please enter a pitcher name for specific matchup analysis")
             st.stop()
     elif analysis_type == "Batter vs All Pitchers":
-        if not batter_name:
-            st.error("Please enter a batter name")
-            st.stop()
+        if multi_batter_mode:
+            if not batter_names_list:
+                st.error("Please enter batter names (one per line)")
+                st.stop()
+        else:
+            if not batter_name:
+                st.error("Please enter a batter name")
+                st.stop()
     elif analysis_type == "Pitcher vs All Batters":
         if not pitcher_name:
             st.error("Please enter a pitcher name")
@@ -299,9 +336,29 @@ if search_clicked:
         try:
             # Look up player IDs
             batter_info = None
+            batter_infos = []  # For multi-batter mode
             pitcher_info = None
             
-            if batter_name:
+            # Handle single or multiple batter lookups
+            if multi_batter_mode and batter_names_list:
+                # Look up multiple batters
+                for batter_name_item in batter_names_list:
+                    batter_info_item = data_loader.lookup_player(batter_name_item)
+                    if batter_info_item:
+                        batter_infos.append(batter_info_item)
+                        # Add to search history
+                        if batter_name_item not in st.session_state.batter_history:
+                            st.session_state.batter_history.insert(0, batter_name_item)
+                            st.session_state.batter_history = st.session_state.batter_history[:10]
+                    else:
+                        st.warning(f"Batter '{batter_name_item}' not found. Skipping...")
+                
+                if not batter_infos:
+                    st.error("No valid batters found. Please check spelling and use format 'Last, First'")
+                    st.stop()
+                    
+            elif batter_name:
+                # Single batter lookup
                 batter_info = data_loader.lookup_player(batter_name)
                 if not batter_info:
                     st.error(f"Batter '{batter_name}' not found. Please check spelling and use format 'Last, First'")
@@ -665,7 +722,7 @@ if search_clicked:
                                         
                                         usage_weighted_stats = {
                                             'Pitch Type': 'WEIGHTED BY USAGE %',
-                                            'Pitches': f"{total_weight:.1f}%",
+                                            'Pitches': f"Coverage: {total_weight:.1f}%",
                                             'AVG': usage_weighted_avg,
                                             'SLG': usage_weighted_slg,
                                             'ISO': usage_weighted_iso,
