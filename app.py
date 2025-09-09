@@ -399,7 +399,7 @@ if search_clicked:
                     st.info("This analysis shows how the batter performs against the types of pitches this pitcher typically throws.")
                 
                 # Get direct head-to-head home run count
-                direct_hr_data = data_loader.get_batter_vs_pitcher_data(batter_info['id'], pitcher_info['id'], start_date, end_date)
+                direct_hr_data = data_loader.get_batter_pitcher_matchup(batter_info['id'], pitcher_info['id'], start_date, end_date)
                 direct_hr_count = 0
                 total_direct_abs = 0
                 
