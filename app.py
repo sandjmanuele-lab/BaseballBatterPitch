@@ -723,9 +723,9 @@ if search_clicked:
                                 pitch_performance['pitch_name_with_pct'] = pitch_performance['pitch_name']
                             
                             
-                            # Create performance table with home runs and strikeouts
-                            display_df = pitch_performance[['pitch_name_with_pct', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs', 'strikeouts']].copy()
-                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR', 'K']
+                            # Create performance table with home runs, strikeouts, and strikeout rate
+                            display_df = pitch_performance[['pitch_name_with_pct', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs', 'strikeouts', 'strikeout_rate']].copy()
+                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR', 'K', 'K%']
                             
                             # Calculate weighted averages using pitcher usage percentages
                             total_pitches = display_df['Pitches'].sum()
@@ -767,7 +767,8 @@ if search_clicked:
                                             'ISO': usage_weighted_iso,
                                             'Barrel Rate': usage_weighted_barrel_rate,
                                             'HR': usage_weighted_hr,
-                                            'K': usage_weighted_k
+                                            'K': usage_weighted_k,
+                                            'K%': usage_weighted_k_rate
                                         }
                             
                             # Calculate averages for pitches thrown over 20% of the time
@@ -794,7 +795,8 @@ if search_clicked:
                                         'ISO': top_weighted_iso,
                                         'Barrel Rate': top_weighted_barrel_rate,
                                         'HR': top_total_hr,
-                                        'K': top_total_k
+                                        'K': top_total_k,
+                                        'K%': top_avg_k_rate
                                     }
                                     display_df = pd.concat([display_df, pd.DataFrame([top_avg_row])], ignore_index=True)
                             
@@ -811,7 +813,8 @@ if search_clicked:
                                 'ISO': sample_weighted_iso,
                                 'Barrel Rate': sample_weighted_barrel_rate,
                                 'HR': total_hr,
-                                'K': total_k
+                                'K': total_k,
+                                'K%': avg_k_rate
                             }
                             display_df = pd.concat([display_df, pd.DataFrame([avg_row])], ignore_index=True)
                             
@@ -834,6 +837,9 @@ if search_clicked:
                             def format_k(x): 
                                 if isinstance(x, str): return x
                                 return f"**{int(x)}**" if x > 8 else str(int(x))
+                            def format_k_pct(x): 
+                                if isinstance(x, str): return x
+                                return f"**{x * 100:.1f}%**" if (x * 100) > 25.0 else f"{x * 100:.1f}%"
                                 
                             display_df['AVG'] = display_df['AVG'].apply(format_avg)
                             display_df['SLG'] = display_df['SLG'].apply(format_slg)
@@ -841,6 +847,7 @@ if search_clicked:
                             display_df['Barrel Rate'] = display_df['Barrel Rate'].apply(format_barrel)
                             display_df['HR'] = display_df['HR'].apply(format_hr)
                             display_df['K'] = display_df['K'].apply(format_k)
+                            display_df['K%'] = display_df['K%'].apply(format_k_pct)
                             
                             st.dataframe(
                                 display_df,
