@@ -54,6 +54,9 @@ class MetricsCalculator:
         # Average exit velocity
         avg_exit_velo = contact['launch_speed'].mean() if len(contact) > 0 else 0
         
+        # Calculate strikeout rate
+        strikeout_rate = strikeouts / plate_appearances if plate_appearances > 0 else 0
+        
         return {
             'avg': avg,
             'obp': obp,
@@ -61,6 +64,7 @@ class MetricsCalculator:
             'iso': iso,
             'home_runs': home_runs,
             'strikeouts': strikeouts,
+            'strikeout_rate': strikeout_rate,
             'barrel_rate': barrel_rate,
             'hard_hit_rate': hard_hit_rate,
             'avg_exit_velo': avg_exit_velo,
@@ -167,7 +171,8 @@ class MetricsCalculator:
                 'iso': metrics['iso'],
                 'barrel_rate': metrics['barrel_rate'],
                 'home_runs': metrics['home_runs'],
-                'strikeouts': metrics['strikeouts']
+                'strikeouts': metrics['strikeouts'],
+                'strikeout_rate': metrics['strikeout_rate']
             })
         
         return pd.DataFrame(results)
