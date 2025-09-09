@@ -432,9 +432,6 @@ if search_clicked:
                     else:
                         st.markdown(f"### 💥 **{current_batter_info['name']} has hit 0 home runs against {pitcher_info['name']} in {total_direct_abs} career at-bats**")
                     
-                    if not multi_batter_mode or i < len(batters_to_analyze) - 1:
-                        st.markdown("---")  # Add separator line
-                
                     # Initialize pitcher_handedness variable for this batter
                     pitcher_handedness = None
                 
@@ -491,7 +488,7 @@ if search_clicked:
                         
                         if defensive_metrics and len(defensive_metrics) > 0:
                             # Get batter handedness for highlighting
-                            batter_handedness = data_loader.get_batter_handedness(batter_info['id'])
+                            batter_handedness = data_loader.get_batter_handedness(current_batter_info['id'])
                             
                             # Display metrics in columns
                             def_col1, def_col2 = st.columns(2)
@@ -630,10 +627,10 @@ if search_clicked:
                         
                         if handedness_split and len(handedness_split) > 0:
                             # Get batter handedness for context
-                            batter_handedness = data_loader.get_batter_handedness(batter_info['id'])
+                            batter_handedness = data_loader.get_batter_handedness(current_batter_info['id'])
                             if batter_handedness:
                                 handedness_text = "Left-handed" if batter_handedness == 'L' else "Right-handed"
-                                st.info(f"🥎 {batter_info['name']} is a {handedness_text} batter")
+                                st.info(f"🥎 {current_batter_info['name']} is a {handedness_text} batter")
                             
                             # Create subplots for LHB vs RHB
                             if 'LHB' in handedness_split and 'RHB' in handedness_split:
@@ -899,7 +896,7 @@ if search_clicked:
                         source_data = batter_data_temp
                     else:
                         # Get full season data for this analysis
-                        source_data = data_loader.get_batter_data(batter_info['id'], start_date, end_date)
+                        source_data = data_loader.get_batter_data(current_batter_info['id'], start_date, end_date)
                     
                     if source_data is not None and not source_data.empty:
                         last_10_atbats = data_loader.get_last_10_atbats(source_data, pitcher_handedness)
@@ -972,6 +969,11 @@ if search_clicked:
                             st.info("No recent at-bats with exit velocity data found for this analysis")
                     else:
                         st.info("No data available for last 10 at-bats analysis")
+                    
+                    # Add separator between batters in multi-batter mode
+                    if multi_batter_mode and i < len(batters_to_analyze) - 1:
+                        st.markdown("---")
+                        st.markdown("")  # Add some spacing
             
             elif analysis_type == "Batter vs All Pitchers":
                 # Batter analysis against all pitchers
