@@ -398,6 +398,26 @@ if search_clicked:
                 else:
                     st.info("This analysis shows how the batter performs against the types of pitches this pitcher typically throws.")
                 
+                # Get direct head-to-head home run count
+                direct_hr_data = data_loader.get_batter_vs_pitcher_data(batter_info['id'], pitcher_info['id'], start_date, end_date)
+                direct_hr_count = 0
+                total_direct_abs = 0
+                
+                if direct_hr_data is not None and not direct_hr_data.empty:
+                    # Count home runs in direct head-to-head matchups
+                    home_runs = direct_hr_data[direct_hr_data['events'] == 'home_run']
+                    direct_hr_count = len(home_runs)
+                    # Count total at-bats (events that aren't nulls)
+                    total_direct_abs = len(direct_hr_data[direct_hr_data['events'].notna()])
+                
+                # Display prominent home run line
+                if direct_hr_count > 0:
+                    st.markdown(f"### 💥 **{batter_info['name']} has hit {direct_hr_count} home run{'s' if direct_hr_count != 1 else ''} against {pitcher_info['name']} in {total_direct_abs} career at-bats**")
+                else:
+                    st.markdown(f"### 💥 **{batter_info['name']} has hit 0 home runs against {pitcher_info['name']} in {total_direct_abs} career at-bats**")
+                
+                st.markdown("---")  # Add separator line
+                
                 # Initialize pitcher_handedness variable
                 pitcher_handedness = None
                 
@@ -722,7 +742,7 @@ if search_clicked:
                                         
                                         usage_weighted_stats = {
                                             'Pitch Type': 'WEIGHTED BY USAGE %',
-                                            'Pitches': f"Coverage: {total_weight:.1f}%",
+                                            'Pitches': f"{total_weight:.1f}% Coverage",
                                             'AVG': usage_weighted_avg,
                                             'SLG': usage_weighted_slg,
                                             'ISO': usage_weighted_iso,
