@@ -767,7 +767,7 @@ if search_clicked:
                                             'ISO': usage_weighted_iso,
                                             'Barrel Rate': usage_weighted_barrel_rate,
                                             'HR': usage_weighted_hr,
-                                            'K': f"{usage_weighted_k:.1f} ({usage_weighted_k_rate * 100:.1f}%)"
+                                            'K': usage_weighted_k
                                         }
                             
                             # Calculate averages for pitches thrown over 20% of the time
@@ -794,7 +794,7 @@ if search_clicked:
                                         'ISO': top_weighted_iso,
                                         'Barrel Rate': top_weighted_barrel_rate,
                                         'HR': top_total_hr,
-                                        'K': f"{top_total_k} ({top_avg_k_rate * 100:.1f}%)"
+                                        'K': top_total_k
                                     }
                                     display_df = pd.concat([display_df, pd.DataFrame([top_avg_row])], ignore_index=True)
                             
@@ -811,7 +811,7 @@ if search_clicked:
                                 'ISO': sample_weighted_iso,
                                 'Barrel Rate': sample_weighted_barrel_rate,
                                 'HR': total_hr,
-                                'K': f"{total_k} ({avg_k_rate * 100:.1f}%)"
+                                'K': total_k
                             }
                             display_df = pd.concat([display_df, pd.DataFrame([avg_row])], ignore_index=True)
                             
@@ -831,19 +831,16 @@ if search_clicked:
                             def format_hr(x): 
                                 if isinstance(x, str): return x
                                 return f"**{int(x)}**" if x > 4 else str(int(x))
-                            def format_k(x, rate): 
+                            def format_k(x): 
                                 if isinstance(x, str): return x
-                                if isinstance(rate, str): return str(int(x))
-                                pct = f"{rate * 100:.1f}%"
-                                return f"**{int(x)} ({pct})**" if x > 8 else f"{int(x)} ({pct})"
+                                return f"**{int(x)}**" if x > 8 else str(int(x))
                                 
                             display_df['AVG'] = display_df['AVG'].apply(format_avg)
                             display_df['SLG'] = display_df['SLG'].apply(format_slg)
                             display_df['ISO'] = display_df['ISO'].apply(format_iso)
                             display_df['Barrel Rate'] = display_df['Barrel Rate'].apply(format_barrel)
                             display_df['HR'] = display_df['HR'].apply(format_hr)
-                            # Format strikeouts with percentage
-                            display_df['K'] = [format_k(k, rate) for k, rate in zip(pitch_performance['strikeouts'], pitch_performance['strikeout_rate'])]
+                            display_df['K'] = display_df['K'].apply(format_k)
                             
                             st.dataframe(
                                 display_df,
