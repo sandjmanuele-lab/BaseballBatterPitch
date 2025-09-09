@@ -722,9 +722,9 @@ if search_clicked:
                             else:
                                 pitch_performance['pitch_name_with_pct'] = pitch_performance['pitch_name']
                             
-                            # Create performance table with home runs
-                            display_df = pitch_performance[['pitch_name_with_pct', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs']].copy()
-                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR']
+                            # Create performance table with home runs and strikeouts
+                            display_df = pitch_performance[['pitch_name_with_pct', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs', 'strikeouts']].copy()
+                            display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR', 'K']
                             
                             # Calculate weighted averages using pitcher usage percentages
                             total_pitches = display_df['Pitches'].sum()
@@ -733,6 +733,7 @@ if search_clicked:
                             sample_weighted_iso = (display_df['ISO'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
                             sample_weighted_barrel_rate = (display_df['Barrel Rate'] * display_df['Pitches']).sum() / total_pitches if total_pitches > 0 else 0
                             total_hr = display_df['HR'].sum()
+                            total_k = display_df['K'].sum()
                             
                             # Calculate weighted averages using pitcher's usage percentages
                             usage_weighted_stats = None
@@ -753,6 +754,7 @@ if search_clicked:
                                         usage_weighted_iso = (pitch_with_weights['iso'] * pitch_with_weights['percentage']).sum() / total_weight
                                         usage_weighted_barrel_rate = (pitch_with_weights['barrel_rate'] * pitch_with_weights['percentage']).sum() / total_weight
                                         usage_weighted_hr = (pitch_with_weights['home_runs'] * pitch_with_weights['percentage']).sum() / total_weight
+                                        usage_weighted_k = (pitch_with_weights['strikeouts'] * pitch_with_weights['percentage']).sum() / total_weight
                                         
                                         usage_weighted_stats = {
                                             'Pitch Type': f'WEIGHTED BY USAGE ({total_weight:.1f}%)',
@@ -761,7 +763,8 @@ if search_clicked:
                                             'SLG': usage_weighted_slg,
                                             'ISO': usage_weighted_iso,
                                             'Barrel Rate': usage_weighted_barrel_rate,
-                                            'HR': usage_weighted_hr
+                                            'HR': usage_weighted_hr,
+                                            'K': usage_weighted_k
                                         }
                             
                             # Calculate averages for pitches thrown over 20% of the time
@@ -776,6 +779,7 @@ if search_clicked:
                                     top_weighted_iso = (top_pitch_performance['iso'] * top_pitch_performance['pitches']).sum() / top_total_pitches if top_total_pitches > 0 else 0
                                     top_weighted_barrel_rate = (top_pitch_performance['barrel_rate'] * top_pitch_performance['pitches']).sum() / top_total_pitches if top_total_pitches > 0 else 0
                                     top_total_hr = top_pitch_performance['home_runs'].sum()
+                                    top_total_k = top_pitch_performance['strikeouts'].sum()
                                     
                                     # Add top pitches average row
                                     top_avg_row = {
@@ -785,7 +789,8 @@ if search_clicked:
                                         'SLG': top_weighted_slg,
                                         'ISO': top_weighted_iso,
                                         'Barrel Rate': top_weighted_barrel_rate,
-                                        'HR': top_total_hr
+                                        'HR': top_total_hr,
+                                        'K': top_total_k
                                     }
                                     display_df = pd.concat([display_df, pd.DataFrame([top_avg_row])], ignore_index=True)
                             
@@ -801,7 +806,8 @@ if search_clicked:
                                 'SLG': sample_weighted_slg,
                                 'ISO': sample_weighted_iso,
                                 'Barrel Rate': sample_weighted_barrel_rate,
-                                'HR': total_hr
+                                'HR': total_hr,
+                                'K': total_k
                             }
                             display_df = pd.concat([display_df, pd.DataFrame([avg_row])], ignore_index=True)
                             
@@ -821,12 +827,16 @@ if search_clicked:
                             def format_hr(x): 
                                 if isinstance(x, str): return x
                                 return f"**{int(x)}**" if x > 4 else str(int(x))
+                            def format_k(x): 
+                                if isinstance(x, str): return x
+                                return f"**{int(x)}**" if x > 8 else str(int(x))
                                 
                             display_df['AVG'] = display_df['AVG'].apply(format_avg)
                             display_df['SLG'] = display_df['SLG'].apply(format_slg)
                             display_df['ISO'] = display_df['ISO'].apply(format_iso)
                             display_df['Barrel Rate'] = display_df['Barrel Rate'].apply(format_barrel)
                             display_df['HR'] = display_df['HR'].apply(format_hr)
+                            display_df['K'] = display_df['K'].apply(format_k)
                             
                             st.dataframe(
                                 display_df,

@@ -164,7 +164,8 @@ class MetricsCalculator:
                 'slg': metrics['slg'],
                 'iso': metrics['iso'],
                 'barrel_rate': metrics['barrel_rate'],
-                'home_runs': metrics['home_runs']
+                'home_runs': metrics['home_runs'],
+                'strikeouts': metrics['strikeouts']
             })
         
         return pd.DataFrame(results)
