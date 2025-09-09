@@ -722,6 +722,7 @@ if search_clicked:
                             else:
                                 pitch_performance['pitch_name_with_pct'] = pitch_performance['pitch_name']
                             
+                            
                             # Create performance table with home runs and strikeouts
                             display_df = pitch_performance[['pitch_name_with_pct', 'pitches', 'avg', 'slg', 'iso', 'barrel_rate', 'home_runs', 'strikeouts']].copy()
                             display_df.columns = ['Pitch Type', 'Pitches', 'AVG', 'SLG', 'ISO', 'Barrel Rate', 'HR', 'K']

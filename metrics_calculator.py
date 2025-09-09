@@ -31,6 +31,7 @@ class MetricsCalculator:
         home_runs = len(data[data['events'] == 'home_run'])
         walks = len(data[data['events'] == 'walk'])
         hit_by_pitch = len(data[data['events'] == 'hit_by_pitch'])
+        strikeouts = len(data[data['events'] == 'strikeout'])
         
         # Calculate plate appearances
         plate_appearances = len(data[data['plate_appearance'] == True])
@@ -59,6 +60,7 @@ class MetricsCalculator:
             'slg': slg,
             'iso': iso,
             'home_runs': home_runs,
+            'strikeouts': strikeouts,
             'barrel_rate': barrel_rate,
             'hard_hit_rate': hard_hit_rate,
             'avg_exit_velo': avg_exit_velo,
